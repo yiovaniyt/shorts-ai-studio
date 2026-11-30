@@ -40,9 +40,52 @@ def build_storyboard(script: Script, durations: list[float], seed: int, words=No
               "sub": "¿QUÉ PASARÁ?" if lang == "es" else "WHAT HAPPENS NEXT?"}]
     return {"fps": FPS, "duration": total, "seed": seed, "set": a.get("set", "forest"), "prop": a.get("prop", "compass"),
             "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": hero,
-            "friend": {"gender": rnd.choice("fm")},
+            "friend": a.get("friend") or {"gender": rnd.choice("fm")},
             "words": [[round(w.start, 3), round(w.end, 3)] for w in (words or [])],
             "shots": shots, "cards": cards}
+
+
+def sound_events(sb: dict) -> list[dict]:
+    """Effects synced to what happens on screen (matches the engine's shot behaviour)."""
+    ev, shots, total = [], sb["shots"], sb["duration"]
+    first_flash = True
+    for i, sh in enumerate(shots):
+        t0, a, v = sh["t0"], sh["action"], sh.get("v", 0)
+        t1 = shots[i + 1]["t0"] if i + 1 < len(shots) else total
+        d = t1 - t0
+        if a == "hook":
+            if v % 2 == 0:
+                ev.append({"t": t0, "kind": "riser", "gain": .8})
+                ev += [{"t": t0 + k * .18, "kind": "step", "gain": .6} for k in range(int(d / .18))]
+            else:
+                ev += [{"t": t0, "kind": "hit", "gain": 1.2}, {"t": t0 + .05, "kind": "pop", "gain": 1.0}]
+        elif a == "intro":
+            ev += [{"t": t0 + k * .45, "kind": "step", "gain": .35} for k in range(int(d / .45))] if v == 0 else []
+            if v == 2:
+                ev.append({"t": t0 + .05, "kind": "pop"})
+        elif a == "flashlight":
+            if first_flash:
+                ev.append({"t": t0 + .05, "kind": "click", "gain": 1.2}); first_flash = False
+            ev += [{"t": t0 + k * .5, "kind": "step", "gain": .45} for k in range(int(d / .5))]
+        elif a == "discover":
+            if v % 3 == 0:
+                ev.append({"t": t0 + .1, "kind": "sparkle", "gain": 1.1})
+            elif v % 3 == 2:
+                ev += [{"t": t0, "kind": "pop", "gain": 1.1}, {"t": t0, "kind": "hit", "gain": .7}]
+        elif a == "inspect" and v % 3 == 1:
+            ev.append({"t": t0 + .05, "kind": "pop"})
+        elif a == "twist":
+            ev += [{"t": t0, "kind": "boom", "gain": 1.2}] if v % 2 == 0 else [{"t": t0, "kind": "hit", "gain": 1.3}, {"t": t0, "kind": "whoosh", "gain": 1.0}]
+        elif a == "run":
+            stop = d * .6
+            ev += [{"t": t0 + k * .17, "kind": "step", "gain": .7} for k in range(int(stop / .17))]
+            if v % 2:
+                ev += [{"t": t0 + stop, "kind": "hit", "gain": 1.2}, {"t": t0 + stop, "kind": "pop"}]
+        elif a == "cliff":
+            ev.append({"t": t0, "kind": "riser", "gain": .7})
+    for c in sb.get("cards", []):
+        ev += [{"t": c["t0"], "kind": "boom", "gain": 1.0}, {"t": c["t0"], "kind": "sting", "gain": 1.0}]
+    return ev
 
 
 def render_frames(storyboard: dict, work: Path, workers: int | None = None, log=print) -> Path:

@@ -70,7 +70,8 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
             sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000, words=speech.words)
             frames = animated.render_frames(sb, work, log=log.info)
             cuts = [sh["t0"] for sh in sb["shots"][1:]]
-            mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000)
+            mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000,
+                                  events=animated.sound_events(sb))
             mp4 = animated.encode(frames, ass, mixed, work / "final.mp4", total)
             visuals_name = "3d"
         else:

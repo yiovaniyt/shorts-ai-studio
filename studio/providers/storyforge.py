@@ -161,12 +161,26 @@ class StoryForge(ScriptProvider):
                 extra2 = (self.rng.choice(["It had symbols they had never seen in any book.", "It was warm… as if someone had just touched it.",
                                            "And underneath, a very strange date was carved."]), oq, "mystery", "inspect")
             lines = lines[:3] + [extra1] + lines[3:5] + [extra2] + lines[5:]
+        friend_name, fg = self.rng.choice([h for h in HEROES[lang] if h[0] != hero])
+        if seconds >= 44:   # the friend speaks (lip-synced in 3D) and curiosity wins
+            if lang == "es":
+                shout = (f"{friend_name} le gritó: «¡No lo toques!»", "kids shouting", "tense", "talkf")
+                but = ("Pero la curiosidad fue más fuerte.", oq, "mystery", "inspect")
+            else:
+                shout = (f"{friend_name} shouted: \"Don't touch it!\"", "kids shouting", "tense", "talkf")
+                but = ("But curiosity was stronger.", oq, "mystery", "inspect")
+            idx = next(i for i, l in enumerate(lines) if l[3] == "discover") + 1
+            lines = lines[:idx] + [shout, but] + lines[idx:]
+            fl = next(i for i, l in enumerate(lines) if l[3] == "flashlight")
+            together = (f"Una noche, {hero} y {friend_name} fueron con una linterna." if lang == "es"
+                        else f"One night, {hero} and {friend_name} went with a flashlight.")
+            lines[fl] = (together,) + tuple(lines[fl][1:])
         if seconds < 38:   # shorter cut for 30-35 s
             lines = [lines[0], lines[2], lines[3], lines[5], lines[7]]
         scenes = [Scene(n, q, m, a) for n, q, m, a in lines]
         fx = TWIST_FX[TWISTS[lang].index(twist)]
         note = {"note": hero, "date": "MAÑANA" if lang == "es" else "TOMORROW"}.get(fx)
         anim = {"set": key, "prop": okey, "twist": "note" if fx == "date" else ("lights" if fx == "lights" else fx),
-                "note_text": note, "hero": {"name": hero, "gender": g}}
+                "note_text": note, "hero": {"name": hero, "gender": g}, "friend": {"name": friend_name, "gender": fg}}
         return Script(topic=topic, title=title[:90], hook=scenes[0].narration, scenes=scenes, description=desc + "\n\n" + " ".join(tags),
                       hashtags=tags, keywords=kws, language=lang, provider="storyforge", anim=anim)

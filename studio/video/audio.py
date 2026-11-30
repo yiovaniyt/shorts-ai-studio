@@ -102,7 +102,43 @@ def hit(d=0.6):
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7) * 0.9
 
 
-def mix(voice_wav: Path, duration: float, mood: str, cuts: list[float], out: Path, seed: int = 0) -> Path:
+def sparkle():
+    out = np.zeros(int(.9 * SR))
+    for i, f in enumerate([1568, 2093, 2637, 3136, 2637, 3520]):
+        t = _t(.8); x = (np.sin(2 * np.pi * f * t) + .4 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 6)) * np.exp(-t * 4) * .25
+        a = int(i * .07 * SR); out[a:a + len(x)] += x[: len(out) - a]
+    return out
+
+
+def boom(d=1.3):
+    t = _t(d)
+    return np.sin(2 * np.pi * np.cumsum(np.geomspace(90, 38, len(t))) / SR) * np.exp(-t * 3.5) * 1.2 + _lp(rng.standard_normal(len(t)), .03) * np.exp(-t * 3) * 1.5
+
+
+def riser(d=1.4):
+    t = _t(d)
+    return (_lp(rng.standard_normal(len(t)), .04) * 1.4 + .25 * np.sin(2 * np.pi * np.cumsum(np.geomspace(200, 1100, len(t))) / SR)) * (t / d) ** 2
+
+
+def step():
+    t = _t(.12)
+    return np.sin(2 * np.pi * np.cumsum(np.geomspace(180, 90, len(t))) / SR) * np.exp(-t * 40) * .7 + _lp(rng.standard_normal(len(t)), .3) * np.exp(-t * 60) * .3
+
+
+def click():
+    t = _t(.04)
+    return _lp(rng.standard_normal(len(t)), .6) * np.exp(-t * 120) * 1.2
+
+
+def sting(d=2.6):
+    t = _t(d)
+    return sum(np.sin(2 * np.pi * hz(m) * t) * np.exp(-t * (1.2 + k * .2)) for k, m in enumerate([57, 60, 64, 68])) * .22
+
+
+SFX = {"whoosh": whoosh, "pop": pop, "hit": hit, "sparkle": sparkle, "boom": boom, "riser": riser, "step": step, "click": click, "sting": sting}
+
+
+def mix(voice_wav: Path, duration: float, mood: str, cuts: list[float], out: Path, seed: int = 0, events: list | None = None) -> Path:
     voice, sr = sf.read(voice_wav)
     if voice.ndim > 1:
         voice = voice.mean(axis=1)
@@ -119,11 +155,17 @@ def mix(voice_wav: Path, duration: float, mood: str, cuts: list[float], out: Pat
     m *= 1 - 0.55 * np.clip(env * 3, 0, 1)
     fx = np.zeros(n)
     for i, c in enumerate(cuts):
-        s = whoosh() if i % 2 == 0 else pop() * 0.6
+        s = (whoosh() if i % 2 == 0 else pop() * 0.6) * (0.45 if events else 1.0)
         a = max(0, int((c - 0.2) * SR))
         fx[a:a + len(s)] += s[: max(0, n - a)]
-    h = hit()
-    fx[: len(h)] += h[:n] * 0.6
+    if events is None:
+        h = hit()
+        fx[: len(h)] += h[:n] * 0.6
+    for ev in events or []:   # action-synced effects from the 3D storyboard: {"t", "kind", "gain"}
+        x = SFX[ev["kind"]]() * ev.get("gain", 1.0)
+        a = max(0, int(ev["t"] * SR)); e = min(n, a + len(x))
+        if a < n:
+            fx[a:e] += x[: e - a]
     mixd = v * 1.0 + m * 0.35 + fx * 0.25
     raw = out.with_suffix(".raw.wav")
     sf.write(raw, mixd / (np.abs(mixd).max() + 1e-9) * 0.9, SR)

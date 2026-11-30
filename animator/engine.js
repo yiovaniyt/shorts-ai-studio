@@ -215,15 +215,28 @@ function clouds(g, n = 8) { const arr = []; for (let i = 0; i < n; i++) { const 
   c.userData = { x: (rng() - .5) * 120, y: 22 + rng() * 14, z: -50 - rng() * 40, s: .4 + rng() * .6 }; g.add(c); arr.push(c); } return arr; }
 function skyDome(g, top, bottom) { const t = tex(16, 256, (c) => { const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, top); gr.addColorStop(.62, bottom); gr.addColorStop(1, bottom); c.fillStyle = gr; c.fillRect(0, 0, 16, 256); });
   const m = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); g.add(m); return m; }
+// Block-world decoration kit: flowers, bushes, rocks, fences, lamps, signs (kept away from the action area)
+function dress(g, opts = {}) {
+  const { flowers = 30, bushes = 10, rocks = 8, fence = true, lamps = 2, sign = true, grassC = '#4caf3f' } = opts;
+  const spot = () => { let x, z; do { x = (rng() - .5) * 26; z = -2 - rng() * 18; } while (Math.abs(x) < 4.5 && z > -7); return [x, z]; };
+  const fc = ['#ff4d6d', '#ffd23f', '#ffffff', '#b15cff', '#ff8a1f', '#3bb0ff'];
+  for (let i = 0; i < flowers; i++) { const [x, z] = spot(); const f = new THREE.Group(); f.add(at(box(.07, .45, .07, '#2f8f3a', .02), 0, .22, 0)); f.add(at(box(.26, .2, .26, pick(fc), .06), 0, .5, 0)); f.add(at(box(.1, .1, .1, '#ffe66d', .03), 0, .62, 0)); g.add(at(f, x, 0, z)); }
+  for (let i = 0; i < bushes; i++) { const [x, z] = spot(); const b = box(1.2 + rng(), .8 + rng() * .4, 1 + rng() * .6, grassC, .3); b.rotation.y = rng() * 3; g.add(at(b, x, .45, z)); }
+  for (let i = 0; i < rocks; i++) { const [x, z] = spot(); const r = box(.6 + rng() * .8, .4 + rng() * .5, .6 + rng() * .6, pick(['#8a8f99', '#9aa0aa', '#7a7f88']), .15); r.rotation.y = rng() * 3; g.add(at(r, x, .25, z)); }
+  if (fence) { const fm = mat('#b07a45'); for (let i = 0; i < 12; i++) { const x = -11 + i * 2; if (Math.abs(x) < 3) continue; g.add(at(box(.18, 1.1, .18, fm, .04), x, .55, -7.5)); g.add(at(box(2, .14, .1, fm, .03), x + 1, .8, -7.5)); g.add(at(box(2, .14, .1, fm, .03), x + 1, .45, -7.5)); } }
+  for (let i = 0; i < lamps; i++) { const x = i % 2 ? 5.5 : -5.5, z = -4 - i * 3; g.add(at(box(.18, 3.4, .18, '#3a3a44', .04), x, 1.7, z)); const l = box(.5, .5, .5, mat('#fff3c0', { emissive: '#ffd27a', emissiveIntensity: 1.4 }), .1); g.add(at(l, x, 3.55, z)); }
+  if (sign) { const st = tex(256, 128, (c) => { c.fillStyle = '#c98b4f'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#7a4a22'; c.lineWidth = 10; c.strokeRect(5, 5, 246, 118); c.fillStyle = '#3a1f0a'; c.font = '900 72px Arial Black, Arial'; c.textAlign = 'center'; c.fillText('?!', 128, 92); });
+    const sg = new THREE.Group(); sg.add(at(box(.16, 1.6, .16, '#7a4a22', .04), 0, .8, 0)); const pl = new THREE.Mesh(new THREE.BoxGeometry(1.4, .7, .1), [mat('#c98b4f'), mat('#c98b4f'), mat('#c98b4f'), mat('#c98b4f'), new THREE.MeshStandardMaterial({ map: st }), mat('#c98b4f')]); pl.castShadow = true; sg.add(at(pl, 0, 1.55, 0)); sg.rotation.y = .3; g.add(at(sg, -3.6, 0, -4.5)); }
+}
 function fireflies(g, color = '#fff6a0', n = 40) { const arr = []; const m = new THREE.MeshBasicMaterial({ color }); for (let i = 0; i < n; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), m); p.userData = { x: (rng() - .5) * 10, y: .5 + rng() * 3, z: -rng() * 8 + 1, o: rng() * 9 }; arr.push(p); g.add(p); } return arr; }
 function room(g, wall, floorC, w = 14, h = 7) {
   const f = floor(g, floorC, 40); g.add(at(box(w, h, .4, mat(wall, { roughness: .9 }), .02), 0, h / 2, -5));
   g.add(at(box(.4, h, 14, mat(wall, { roughness: .9 }), .02), -w / 2, h / 2, 2)); g.add(at(box(.4, h, 14, mat(wall, { roughness: .9 }), .02), w / 2, h / 2, 2)); return f;
 }
 
-defSet('forest', { sky: '#7ec8ff', fog: ['#bfe6ff', 30, 120], hemi: '#ffffff', ground: '#5a8a4a', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#5cbf4a'); trees(g, 60, '#3aa84a', '#2f9a3e'); const dome = skyDome(g, '#3d8fe0', '#bfe6ff'); const cl = clouds(g);
+defSet('forest', { sky: '#7ec8ff', fog: ['#bfe6ff', 30, 120], hemi: '#ffffff', ground: '#5a8a4a', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#5cbf4a'); dress(g, { grassC: '#3fa84a' }); trees(g, 60, '#3aa84a', '#2f9a3e'); const dome = skyDome(g, '#3d8fe0', '#bfe6ff'); const cl = clouds(g);
   g.add(at(cyl(.45, .55, .5, '#7a4a2a'), 1.5, .25, -1.6)); return { prop: [1.5, .55, -1.6], ff: fireflies(g), dome, cl }; });
-defSet('coast', { sky: '#7ec8ff', fog: ['#cfefff', 30, 120], hemi: '#ffffff', ground: '#c0a870', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#e8d49a'); const dome = skyDome(g, '#3d8fe0', '#cfefff'); const cl = clouds(g);
+defSet('coast', { sky: '#7ec8ff', fog: ['#cfefff', 30, 120], hemi: '#ffffff', ground: '#c0a870', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#e8d49a'); dress(g, { flowers: 8, bushes: 4, rocks: 14, fence: false, lamps: 0 }); const dome = skyDome(g, '#3d8fe0', '#cfefff'); const cl = clouds(g);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 80), mat('#2a8fd8', { roughness: .15, metalness: .2 })); sea.rotation.x = -Math.PI / 2; g.add(at(sea, 0, .02, -45));
   const lh = new THREE.Group(); for (let i = 0; i < 6; i++) lh.add(at(cyl(1.3 - i * .1, 1.4 - i * .1, 1.6, i % 2 ? '#f4f4f4' : '#d33a3a'), 0, .8 + i * 1.6, 0));
   lh.add(at(cyl(1.0, 1.0, 1.2, mat('#fff4b0', { emissive: '#ffd860', emissiveIntensity: 1.2 })), 0, 10.4, 0)); lh.add(at(new THREE.Mesh(new THREE.ConeGeometry(1.3, 1, 12), mat('#2a2a2a')), 0, 11.5, 0));
@@ -241,17 +254,17 @@ defSet('attic', { sky: '#140f18', hemi: '#c8b0ff', ground: '#2a1a14', hi: .55, s
   const win = new THREE.Mesh(new THREE.CircleGeometry(.9, 30), new THREE.MeshBasicMaterial({ color: '#cfe0ff' })); g.add(at(win, 0, 4.6, -4.75));
   for (let i = 0; i < 6; i++) g.add(at(box(.8 + rng(), .7 + rng() * .6, .8, pick(['#a07850', '#8a6440', '#b48a5a']), .05), (rng() - .5) * 9, .45, -2.5 - rng() * 2));
   g.add(at(box(1.6, .9, .9, '#6a3a1a', .08), 1.5, .45, -1.7)); g.add(at(box(1.65, .12, .95, '#ffc93c', .03), 1.5, .85, -1.7)); return { prop: [1.5, 1.1, -1.7], dust: fireflies(g, '#e8dcff', 60) }; });
-defSet('desert', { sky: '#ffb36b', fog: ['#ffcf98', 30, 120], hemi: '#fff2d8', ground: '#d9a654', hi: 1.1, sun: '#ffe1a8', si: 2.6, sp: [10, 12, 4], day: true, dark: true }, g => { floor(g, '#f0c070'); const dome = skyDome(g, '#ff8a4a', '#ffd9a0'); const cl = clouds(g, 4);
+defSet('desert', { sky: '#ffb36b', fog: ['#ffcf98', 30, 120], hemi: '#fff2d8', ground: '#d9a654', hi: 1.1, sun: '#ffe1a8', si: 2.6, sp: [10, 12, 4], day: true, dark: true }, g => { floor(g, '#f0c070'); dress(g, { flowers: 0, bushes: 0, rocks: 12, fence: true, lamps: 0, grassC: '#c8a050' }); const dome = skyDome(g, '#ff8a4a', '#ffd9a0'); const cl = clouds(g, 4);
   for (let i = 0; i < 10; i++) { const d = sph(6 + rng() * 6, mat('#e8b357', { roughness: 1 })); d.scale.y = .25; g.add(at(d, (rng() - .5) * 80, 0, -25 - rng() * 40)); }
   const cactus = (x, z, s) => { const c = new THREE.Group(), m = mat('#3e9a4a'); c.add(at(box(.7, 3.2, .7, m, .3), 0, 1.6, 0)); c.add(at(box(.5, 1.2, .5, m, .22), -.65, 1.9, 0)); c.add(at(box(.5, 1, .5, m, .22), .65, 2.3, 0)); c.scale.setScalar(s); g.add(at(c, x, 0, z)); };
   cactus(-3.5, -3, 1); cactus(4.5, -6, 1.3); cactus(-8, -12, 1.5); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff3a0' })), 20, 22, -100));
   const mound = sph(.8, '#e0b060'); mound.scale.y = .35; g.add(at(mound, 1.5, 0, -1.6)); return { prop: [1.5, .4, -1.6], dome, cl }; });
-defSet('snow', { sky: '#9ad0ff', fog: ['#e4f2ff', 30, 120], hemi: '#ffffff', ground: '#b0c0d8', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#f4f8ff'); const dome = skyDome(g, '#5a9ae8', '#e4f2ff'); const cl = clouds(g);
+defSet('snow', { sky: '#9ad0ff', fog: ['#e4f2ff', 30, 120], hemi: '#ffffff', ground: '#b0c0d8', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#f4f8ff'); dress(g, { flowers: 0, grassC: '#e8f0ff', fence: true, lamps: 2 }); const dome = skyDome(g, '#5a9ae8', '#e4f2ff'); const cl = clouds(g);
   trees(g, 40, '#3a9a6a', '#2f8a5e'); const fl = []; const fm = new THREE.MeshBasicMaterial({ color: '#fff' });
   for (let i = 0; i < 160; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 4), fm); m.userData = { x: (rng() - .5) * 16, z: -rng() * 14 + 4, y: rng() * 10, s: .6 + rng() }; g.add(m); fl.push(m); }
   const sm = new THREE.Group(); [[.9, .8], [.65, 2], [.45, 2.9]].forEach(([r, y]) => sm.add(at(sph(r, '#fff'), 0, y, 0))); g.add(at(sm, -3, 0, -3));
   const mound = sph(.8, '#ffffff'); mound.scale.y = .35; g.add(at(mound, 1.5, 0, -1.6)); return { prop: [1.5, .4, -1.6], flakes: fl, dome, cl }; });
-defSet('beach', { sky: '#ff9a6b', fog: ['#ffb08a', 30, 120], hemi: '#ffe0c8', ground: '#e0b080', hi: 1.15, sun: '#ffd0a0', si: 2.2, sp: [-10, 8, -6], day: true, dark: true }, g => { floor(g, '#f2d49a'); const dome = skyDome(g, '#ff7a5a', '#ffd6a0'); const cl = clouds(g, 5);
+defSet('beach', { sky: '#ff9a6b', fog: ['#ffb08a', 30, 120], hemi: '#ffe0c8', ground: '#e0b080', hi: 1.15, sun: '#ffd0a0', si: 2.2, sp: [-10, 8, -6], day: true, dark: true }, g => { floor(g, '#f2d49a'); dress(g, { flowers: 0, bushes: 3, rocks: 8, fence: false, lamps: 0 }); const dome = skyDome(g, '#ff7a5a', '#ffd6a0'); const cl = clouds(g, 5);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 80), mat('#2bb0c8', { roughness: .15, metalness: .2 })); sea.rotation.x = -Math.PI / 2; g.add(at(sea, 0, .03, -46));
   const foam = []; for (let i = 0; i < 4; i++) { const f = box(40, .04, .2, '#ffffff', .02); g.add(at(f, 0, .06, -6.5 - i * 1.2)); foam.push(f); }
   g.add(at(new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: '#ffe08a' })), -15, 6, -110));
@@ -263,7 +276,7 @@ defSet('museum', { sky: '#120e16', hemi: '#e8e0ff', ground: '#2a2630', hi: .7, s
   const dino = new THREE.Group(); for (let i = 0; i < 12; i++) dino.add(at(box(.35, .25, .25, '#efe6d0', .06), -2.5 + i * .45, 2.4 + Math.sin(i / 2) * .5, 0)); for (const x of [-1.2, 1.2]) { dino.add(at(box(.18, 2, .18, '#efe6d0', .05), x, 1.2, .2)); dino.add(at(box(.18, 2, .18, '#efe6d0', .05), x, 1.2, -.2)); } dino.add(at(box(.8, .6, .5, '#efe6d0', .1), 3.1, 3, 0)); g.add(at(dino, -1.5, 0, -3));
   g.add(at(box(.9, 1.1, .9, '#f4f0ff', .05), 1.6, .55, -1.6)); const glass = box(.75, .7, .75, new THREE.MeshStandardMaterial({ color: '#cfe8ff', transparent: true, opacity: .25, roughness: .05 }), .03); g.add(at(glass, 1.6, 1.45, -1.6));
   return { prop: [1.6, 1.3, -1.6] }; });
-defSet('park', { sky: '#7ec8ff', fog: ['#d6f0ff', 30, 120], hemi: '#ffffff', ground: '#5a8a4a', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#5cbf4a'); const dome = skyDome(g, '#3d8fe0', '#d6f0ff'); const cl = clouds(g);
+defSet('park', { sky: '#7ec8ff', fog: ['#d6f0ff', 30, 120], hemi: '#ffffff', ground: '#5a8a4a', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#5cbf4a'); dress(g, { grassC: '#45b04a', lamps: 4 }); const dome = skyDome(g, '#3d8fe0', '#d6f0ff'); const cl = clouds(g);
   const wheel = new THREE.Group(); wheel.add(new THREE.Mesh(new THREE.TorusGeometry(6, .15, 8, 60), mat('#ff4d8d', { emissive: '#ff4d8d', emissiveIntensity: .6 })));
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const s = box(.1, 6, .1, '#ddd', .03); s.rotation.z = a; wheel.add(s); const cab = box(.8, .7, .7, ['#ffd23f', '#3bceac', '#ee4266'][i % 3], .12, { emissive: ['#ffd23f', '#3bceac', '#ee4266'][i % 3], emissiveIntensity: .4 }); wheel.add(at(cab, Math.cos(a) * 6, Math.sin(a) * 6, .4)); }
   g.add(at(wheel, -5, 7, -16)); g.add(at(box(.5, 8, .5, '#888', .05), -5, 3.5, -16.6));
@@ -278,7 +291,7 @@ defSet('moon', { sky: '#03040a', hemi: '#c8d0ff', ground: '#303040', hi: .5, sun
 defSet('school', { sky: '#fff0d8', hemi: '#ffffff', ground: '#8a7a66', hi: 1.1, sun: '#fff4e0', si: 1.8, sp: [5, 12, 8] }, g => { room(g, '#f4e3c3', '#c79a63');
   for (let i = 0; i < 12; i++) g.add(at(box(.9, 3, .5, ['#ff7a3a', '#ffd43b', '#3bb0ff', '#7ad36a'][i % 4], .06), -5.5 + i * .95, 1.5, -4.6));
   g.add(at(box(2.4, .12, .7, '#8a5a2b', .03), 1.6, .8, -1.8)); [[.6, -1.6], [2.6, -1.6]].forEach(([x, z]) => g.add(at(box(.12, .8, .5, '#555', .03), x, .4, z))); return { prop: [1.6, 1, -1.8] }; });
-defSet('city', { sky: '#7ec8ff', fog: ['#d6f0ff', 30, 120], hemi: '#ffffff', ground: '#7a7f88', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#8a8f99'); const dome = skyDome(g, '#3d8fe0', '#d6f0ff'); const cl = clouds(g); g.add(at(box(40, .12, 3, '#b8bcc6', .02), 0, .06, -2.5));
+defSet('city', { sky: '#7ec8ff', fog: ['#d6f0ff', 30, 120], hemi: '#ffffff', ground: '#7a7f88', hi: 1.15, sun: '#fff3d6', si: 2.4, sp: [8, 14, 6], day: true, dark: true }, g => { floor(g, '#8a8f99'); dress(g, { flowers: 10, bushes: 6, fence: false, lamps: 0, sign: true }); const dome = skyDome(g, '#3d8fe0', '#d6f0ff'); const cl = clouds(g); g.add(at(box(40, .12, 3, '#b8bcc6', .02), 0, .06, -2.5));
   for (let side of [-1, 1]) for (let i = 0; i < 7; i++) { const w = 2.5 + rng() * 2, h = 5 + rng() * 9, x = side * (5 + i * 3.2 + rng()); const b = box(w, h, 3, pick(['#e45b5b', '#4f8fe0', '#f2b84b', '#7a5ae0', '#4fbf8f']), .05); g.add(at(b, x, h / 2, -8 - rng() * 6));
     const wt = tex(64, 128, (c) => { c.fillStyle = '#1a1e30'; c.fillRect(0, 0, 64, 128); for (let y = 6; y < 124; y += 14) for (let xx = 6; xx < 60; xx += 14) { c.fillStyle = rng() < .45 ? '#ffd88a' : '#22263a'; c.fillRect(xx, y, 8, 9); } });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w * .9, h * .9), new THREE.MeshBasicMaterial({ map: wt })); b.add(at(face, 0, 0, 1.52)); }
@@ -394,12 +407,12 @@ const SHOTS = {
     if (v === 0) { const x = lerp(-3, .4, t / d);
       pose(hero, { x, z: .3, yaw: Math.PI / 2 - .6, face: 'happy', ...walk(t, 8, .55), hy: -.6 });
       pose(friend, { x: x - 1.5, z: -.3, yaw: Math.PI / 2 - .4, face: 'happy', ...walk(t + .3, 8, .55), aL: -2.6 + Math.sin(t * 9) * .3 });
-      orbit([x - .6, 1.9, 0], 7.5, lerp(-20, 10, ease(t / d)), 3, 40, t);
-    } else if (v === 1) { pose(hero, { x: 0, z: 0, yaw: .3, face: 'happy', aL: Math.sin(t * 3) * .4 - .3, aR: -.2, ...breathe(t) }); pose(friend, { x: -1.6, z: -.8, yaw: .9, face: 'neutral', ...breathe(t + 1) });
+      orbit([x - .6, 1.7, 0], 11, lerp(-25, 5, ease(t / d)), 3.6, 42, t);
+    } else if (v === 1) { pose(hero, { x: 0, z: 0, yaw: .3, face: 'happy', aL: Math.sin(t * 3) * .4 - .3, aR: -1.5 - Math.sin(t * 5) * .15, aRz: -.25, hr: Math.sin(t * 2.5) * .06, ...breathe(t) }); pose(friend, { x: -1.6, z: -.8, yaw: .9, face: 'neutral', ...breathe(t + 1) });
       CU(hero, 3.6, 10, 0, 38, t);
     } else if (v === 2) { pose(hero, { x: 1.4, z: -.6, yaw: -.8, face: 'happy', ...breathe(t) }); pose(friend, { x: 0, z: 0, yaw: -.3, face: 'curious', hr: Math.sin(t * 2) * .1, ...breathe(t + 1) });
       showEmote(friend, '?', t); CU(friend, 3.6, -8, 0, 38, t);
-    } else { const x = .2; pose(hero, { x, z: .2, yaw: .2, face: 'happy', ...breathe(t), aR: -2.7 + Math.sin(t * 10) * .25 }); pose(friend, { x: x - 1.4, z: -.2, yaw: .5, face: 'grin', ...breathe(t) });
+    } else { const x = .2; pose(hero, { x, z: .2, yaw: .2, face: 'happy', ...breathe(t), aR: -2.7 + Math.sin(t * 10) * .25 }); pose(friend, { x: x - 1.4, z: -.2, yaw: .5, face: 'grin', aL: -.6, aR: -.6, aLz: -1.1, aRz: 1.1, hr: .12, ...breathe(t) });
       cam(V([-.6, .9, 7], [-.4, 1.0, 6.2], ease(t / d)), [-.5, 2.4, 0], 42, t); }
   },
   // night walk with a flashlight: side tracking, then a nervous close-up
@@ -407,9 +420,10 @@ const SHOTS = {
     applyLight(SET.light, .85); hero.hold.add(flash); flash.visible = true; beamLight.intensity = 30; beamCone.visible = true;
     const z = lerp(2.4, HERO_FIND[1] + .8, (t + (v % 2) * d) / (2 * d)), x = lerp(-.6, HERO_FIND[0], (t + (v % 2) * d) / (2 * d));
     pose(hero, { x, z, yaw: Math.PI + .3, face: 'worried', ...walk(t, 7, .45), aR: -1.35, hy: Math.sin(t * 1.6) * .35 });
-    if (v % 3 === 0) orbit([x, 1.7, z], 6.5, 115, 2.6, 42, t);
+    if (SB.friend && SB.friend.name) pose(friend, { x: x + .15, z: z + 1.7, yaw: Math.PI + .2, face: 'scared', ...walk(t + .25, 7, .45), aL: -.3, aR: -.3, hy: -Math.sin(t * 1.3) * .4 });
+    if (v % 3 === 0) orbit([x, 1.7, z + .8], 8.5, 100, 2.8, 42, t);
     else if (v % 3 === 1) { hero.root.rotation.y = .4; hero.st.sweat = true; CU(hero, 3.0, 25, -.1, 38, t); }
-    else orbit([x, 1.8, z - .6], 7, 55, 3.0, 42, t);
+    else orbit([x, 1.8, z - .2], 9, 60, 3.4, 42, t);
   },
   // discovery: object glows; insert shot; reaction with "!"
   discover(t, d, v, T) {
@@ -469,6 +483,7 @@ const SHOTS = {
     cam(V([0, 1.6, 2.2], [0, 1.2, .3], ease(t / d)), [0, .6, -1.8], 40, t);
   },
 };
+SHOTS.talkf = (t, d, v, T) => { SHOTS.talk(t, d, v + 1, T); if (v % 2 === 0) { friend.setFace('yell'); friend.armL.rotation.set(-1.6, 0, -.3); friend.armR.rotation.set(-1.6, 0, .3); showEmote(friend, '!', t); } };
 const TALKS = new Set(['intro', 'talk', 'inspect', 'flashlight', 'discover']);
 
 // ---------- cards (HTML overlay: PARTE 2 etc.) ----------
@@ -495,7 +510,7 @@ window.renderAt = T => {
   animateSet(T);
   scene.updateMatrixWorld(true);
   (SHOTS[s.action] || SHOTS.talk)(T - s.t0, d, s.v || 0, T);
-  life(hero, T, TALKS.has(s.action) && hero.st.expr !== 'shock', 0); life(friend, T, false, 7);
+  life(hero, T, TALKS.has(s.action) && hero.st.expr !== 'shock', 0); life(friend, T, s.action === 'talkf', 7);
   if (T - s.t0 < .35 && i > 0 && s.poof) doPoof(T - s.t0, new THREE.Vector3(hero.root.position.x, 1.4, hero.root.position.z));
   cards(T);
   renderer.render(scene, camera);
