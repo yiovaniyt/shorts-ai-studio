@@ -1,0 +1,67 @@
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+from studio.config import ChannelSettings
+from studio.db import LocalRepo
+from studio.scheduler import slot_key, slots_for_day, tick, upcoming_slots
+
+CHI = ZoneInfo("America/Chicago")
+
+
+def test_slots_follow_dst():
+    # 9:00 Chicago is 15:00 UTC in winter (CST) and 14:00 UTC in summer (CDT)
+    winter = slots_for_day(dt.date(2026, 1, 15), ["09:00"], "America/Chicago")[0]
+    summer = slots_for_day(dt.date(2026, 7, 15), ["09:00"], "America/Chicago")[0]
+    assert winter.astimezone(dt.timezone.utc).hour == 15
+    assert summer.astimezone(dt.timezone.utc).hour == 14
+
+
+def test_dst_switch_day_still_three_slots():
+    s = slots_for_day(dt.date(2026, 3, 8), ["09:00", "14:00", "20:00"], "America/Chicago")
+    assert [x.hour for x in s] == [9, 14, 20]
+
+
+def test_upcoming_window():
+    st = ChannelSettings(schedule=["09:00", "14:00", "20:00"])
+    now = dt.datetime(2026, 11, 30, 7, 0, tzinfo=CHI)
+    keys = [slot_key(x) for x in upcoming_slots(now, st, 3)]
+    assert keys == ["2026-11-30T09:00"]
+
+
+def _repo(enabled=True):
+    r = LocalRepo(":memory:")
+    s = r.get_settings()
+    s.automation_enabled = enabled
+    r.save_settings(s)
+    return r
+
+
+def test_tick_disabled_does_nothing():
+    r = _repo(False)
+    rep = tick(r, now=dt.datetime(2026, 11, 30, 13, 0, tzinfo=dt.timezone.utc), make=lambda *a, **k: 1 / 0)
+    assert rep["prepared"] == [] and "automation disabled" in rep["skipped"]
+
+
+def test_tick_never_duplicates_slot():
+    r = _repo()
+    calls = []
+
+    def fake_make(repo, settings, secrets, slot_key=None):
+        calls.append(slot_key)
+        return repo.create_video(slot_key=slot_key, status="pending_approval", topic=slot_key)
+
+    now = dt.datetime(2026, 11, 30, 7, 0, tzinfo=CHI)
+    tick(r, now=now, make=fake_make)
+    tick(r, now=now, make=fake_make)   # second (retried) run in the same window
+    assert calls == ["2026-11-30T09:00"]
+
+
+def test_publish_only_approved_and_due():
+    r = _repo()
+    published = []
+    r.create_video(slot_key="2026-11-30T09:00", status="approved", topic="a")
+    r.create_video(slot_key="2026-11-30T20:00", status="approved", topic="b")
+    r.create_video(slot_key="2026-11-30T14:00", status="pending_approval", topic="c")
+    now = dt.datetime(2026, 11, 30, 8, 50, tzinfo=CHI)
+    tick(r, now=now, make=lambda *a, **k: None, publish=lambda repo, s, sec, vid: published.append(repo.get_video(vid)["topic"]))
+    assert published == ["a"]

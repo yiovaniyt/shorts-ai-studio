@@ -1,0 +1,75 @@
+"""CLI used by GitHub Actions:
+  python -m studio tick                 # scheduled run (every 30 min)
+  python -m studio generate             # make one video now (manual, from dashboard)
+  python -m studio publish <video_id> [--private]
+  python -m studio stats                # refresh views/likes
+  python -m studio demo                 # offline demo video (no API keys needed)
+  python -m studio init-settings        # write default settings row
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+
+from .config import Secrets
+from .db import get_repo
+
+
+def main(argv=None):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    p = argparse.ArgumentParser(prog="studio")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("tick")
+    g = sub.add_parser("generate")
+    g.add_argument("--slot", default=None)
+    pb = sub.add_parser("publish")
+    pb.add_argument("video_id")
+    pb.add_argument("--private", action="store_true")
+    sub.add_parser("stats")
+    sub.add_parser("init-settings")
+    d = sub.add_parser("demo")
+    d.add_argument("--out", default="demo.mp4")
+    d.add_argument("--lang", default="es")
+    a = p.parse_args(argv)
+    secrets = Secrets()
+    repo = get_repo(secrets)
+
+    if a.cmd == "tick":
+        from .scheduler import tick
+        print(json.dumps(tick(repo, secrets), indent=2, ensure_ascii=False))
+    elif a.cmd == "generate":
+        from .pipeline import make_video
+        v = make_video(repo, repo.get_settings(), secrets, slot_key=a.slot)
+        print(json.dumps({"id": v["id"], "status": v["status"], "title": v.get("title")}, ensure_ascii=False))
+    elif a.cmd == "publish":
+        from .publisher import publish_video
+        v = publish_video(repo, repo.get_settings(), secrets, a.video_id, force_private=a.private)
+        print(json.dumps({"id": v["id"], "youtube_url": v.get("youtube_url"), "privacy": v.get("privacy")}))
+    elif a.cmd == "stats":
+        from .publisher import refresh_stats
+        print(refresh_stats(repo, secrets), "videos updated")
+    elif a.cmd == "init-settings":
+        repo.save_settings(repo.get_settings())
+        print("ok")
+    elif a.cmd == "demo":
+        import shutil
+
+        from .db import LocalRepo
+        from .pipeline import make_video
+        from .providers.llm import TemplateScriptProvider
+        from .providers.tts import KokoroTTS
+        from .providers.visuals import ProceduralVisuals
+
+        local = LocalRepo()
+        s = local.get_settings()
+        s.language, s.require_approval = a.lang, True
+        v = make_video(local, s, Secrets(), providers=(TemplateScriptProvider(seed=1), KokoroTTS(), ProceduralVisuals()), keep_work=True)
+        shutil.copy(v["local_path"], a.out)
+        print(json.dumps({"out": a.out, "title": v["title"], "duration": v["duration"]}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
