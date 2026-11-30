@@ -7,6 +7,10 @@ name: Studio
 # - Manually (GitHub app/website or the dashboard): demo, generate, publish, stats, init-settings.
 
 on:
+  # Pushing a change under .github/triggers/ runs `tick` once (lets the assistant start a run via git).
+  push:
+    branches: [main]
+    paths: [".github/triggers/**"]
   schedule:
     - cron: "7 * * * *"      # hourly (UTC). Keeps a private repo inside the free 2,000 Actions minutes/month.
     - cron: "23 11 * * *"    # daily stats refresh
@@ -57,7 +61,9 @@ jobs:
       - name: Decide command
         id: cmd
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "name=tick" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "${{ github.event.schedule }}" = "23 11 * * *" ]; then echo "name=stats" >> "$GITHUB_OUTPUT"; else echo "name=tick" >> "$GITHUB_OUTPUT"; fi
           else
             echo "name=${{ inputs.command }}" >> "$GITHUB_OUTPUT"
