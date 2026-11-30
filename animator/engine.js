@@ -650,6 +650,9 @@ function makeProp2(kind) {
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return { g, parts };
 }
 if (['ball', 'lunch', 'plant', 'trophy', 'drawing'].includes(SB.prop)) { scene.remove(PROP.g); const np = makeProp2(SB.prop); PROP.g = np.g; PROP.parts = np.parts; scene.add(PROP.g); }
+// the plant grows across the series: seed (part 1) → sprout (part 2) → sunflower (part 3, via the grow shot)
+const PLANT_BASE = { 1: .02, 2: .28, 3: .6 }[SB.episode || 3] ?? .6;
+function plantBase() { if (PROP.parts && PROP.parts.grow) PROP.parts.grow.scale.set(1, PLANT_BASE, 1); }
 
 // --- third kid and adult ---
 const kidLook = lookFor(SB.kid3 || { gender: rng() < .5 ? 'f' : 'm' });
@@ -740,7 +743,7 @@ Object.assign(SHOTS, {
     pose(friend, { x: -.9, z: 0, yaw: .6, face: 'yell', aR: -1.6, aRz: -.5, ...breathe(t) }); pose(hero, { x: .9, z: 0, yaw: -.6, face: v % 2 ? 'yell' : 'determined', aL: -1.6, aLz: .5, ...breathe(t) });
     if (SB.kid3) pose(kid3, { x: 0, z: -1.6, yaw: 0, face: 'sad', hp: .3, ...breathe(t) }); shake = .15;
     if (v % 2) CU(hero, 3.4, -15, 0, 38, t); else orbit([0, 2.2, -.5], 8, lerp(-8, 8, ease(t / d)), 3, 42, t); },
-  grow(t, d, v, T, sh) { applyLight(SET.light, 0); propRest(); PROP.g.position.set(0, 0, -1); const g = PROP.parts.grow; const k = .35 + ease(t / d) * (v % 2 ? 1.6 : 1.0);
+  grow(t, d, v, T, sh) { applyLight(SET.light, 0); propRest(); PROP.g.position.set(0, 0, -1); const g = PROP.parts.grow; const k = PLANT_BASE + ease(t / d) * (1.6 - PLANT_BASE) * (v % 2 ? 1 : .7);
     if (g) g.scale.set(1, k, 1); doSparks(t, new THREE.Vector3(0, .5 + k, -1));
     pose(hero, { x: 1.0, z: -.6, yaw: -.8, face: 'grin', aL: -2.6, aR: -.3, ...breathe(t) }); pose(friend, { x: -1.0, z: -.6, yaw: .8, face: 'happy', ...breathe(t) });
     cam(V([0, 2.2, 7.6], [0, 2.2, 6.4], ease(t / d)), [0, 1.2 + k * .4, -1], 42, t); },
@@ -779,7 +782,7 @@ window.renderAt = T => {
   shards.forEach(x => x.visible = false);
   poof.visible = false; sparks.visible = false; eyes.visible = false; note.visible = false; num.visible = false; dust.forEach(d => d.visible = false);
   prints.forEach(p => p.material.opacity = 0); flash.visible = false; beamLight.intensity = 0; beamCone.visible = false; glow.intensity = 0; shake = 0;
-  releaseProp(); PROP.g.visible = false; PROP.g.scale.setScalar(1); hero.setFace('neutral'); friend.setFace('neutral'); stranger.setFace('hidden');
+  releaseProp(); PROP.g.visible = false; PROP.g.scale.setScalar(1); plantBase(); hero.setFace('neutral'); friend.setFace('neutral'); stranger.setFace('hidden');
   const shots = SB.shots; let i = 0; while (i + 1 < shots.length && T >= shots[i + 1].t0) i++;
   const s = shots[i], d = (shots[i + 1]?.t0 ?? SB.duration) - s.t0;
   useSet(s.set || SB.set); if (SET.glass) { const crash = SB.shots.find(x => x.fx === 'crash'); SET.glass.visible = !((crash && T >= crash.t0) || SB.episode === 2); } animateSet(T); scene.updateMatrixWorld(true); confetti.visible = false; portalFx.visible = false; aura.intensity = 0;
