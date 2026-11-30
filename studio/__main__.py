@@ -24,6 +24,7 @@ def main(argv=None):
     sub.add_parser("tick")
     g = sub.add_parser("generate")
     g.add_argument("--slot", default=None)
+    g.add_argument("--publish", action="store_true", help="subir a YouTube apenas termine")
     pb = sub.add_parser("publish")
     pb.add_argument("video_id")
     pb.add_argument("--private", action="store_true")
@@ -42,7 +43,10 @@ def main(argv=None):
     elif a.cmd == "generate":
         from .pipeline import make_video
         v = make_video(repo, repo.get_settings(), secrets, slot_key=a.slot)
-        print(json.dumps({"id": v["id"], "status": v["status"], "title": v.get("title")}, ensure_ascii=False))
+        if a.publish:
+            from .scheduler import publish_now
+            v = publish_now(repo, secrets, v["id"])
+        print(json.dumps({"id": v["id"], "status": v["status"], "title": v.get("title"), "youtube_url": v.get("youtube_url")}, ensure_ascii=False))
     elif a.cmd == "publish":
         from .publisher import publish_video
         v = publish_video(repo, repo.get_settings(), secrets, a.video_id, force_private=a.private)

@@ -86,3 +86,21 @@ def test_failed_job_is_logged_not_repeated():
     r.save_settings(s)
     rep = tick(r, publish=lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
     assert "error" in rep["jobs"][0] and r.get_settings().job_queue == []
+
+
+def test_create_and_upload_now_job():
+    r = _repo(False)
+    s = r.get_settings()
+    s.job_queue = [{"id": "j3", "command": "generate", "publish": True}]
+    r.save_settings(s)
+    uploaded = []
+
+    def fake_make(repo, settings, secrets, slot_key=None):
+        return repo.create_video(status="pending_approval", topic="x")
+
+    def fake_pub(repo, settings, secrets, vid, force_private=False):
+        uploaded.append((repo.get_video(vid)["status"], force_private))
+        return repo.get_video(vid)
+
+    tick(r, make=fake_make, publish=fake_pub)
+    assert uploaded == [("approved", True)]   # private while public publishing is off

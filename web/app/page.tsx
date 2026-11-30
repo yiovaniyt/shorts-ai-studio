@@ -88,9 +88,10 @@ export default function Panel() {
     setBusy("");
   }
 
-  async function run(command: string) {
-    setBusy(command);
-    try { const d = await api("/api/run", { method: "POST", body: JSON.stringify({ command }) }); say(d.message); }
+  async function run(command: string, publish = false) {
+    if (publish && !st.youtube.connected) { say("Primero conecta YouTube en la pestaña Más.", false); return; }
+    setBusy(command + (publish ? "+pub" : ""));
+    try { const d = await api("/api/run", { method: "POST", body: JSON.stringify({ command, publish }) }); say(d.message); await load(); }
     catch (e: any) { say(e.message, false); }
     setBusy("");
   }
@@ -187,10 +188,18 @@ export default function Panel() {
                 <Switch on={s.require_approval} onChange={(v) => save({ require_approval: v })} />
               </div>
             </div>
-            <button className="btn red block" disabled={!!busy || !st.configured.github} onClick={() => run("generate")}>
-              {busy === "generate" ? "Enviando…" : "＋ Crear nuevo video"}
+            <button className="btn red block" disabled={!!busy} onClick={() => run("generate", true)}>
+              {busy === "generate+pub" ? "Enviando…" : "🚀 Crear y subir ahora"}
             </button>
-            {st.queued_jobs > 0 && <div className="warn">{st.queued_jobs} orden(es) en cola: la nube las ejecuta en su próxima corrida (cada hora).</div>}
+            <div style={{ height: 10 }} />
+            <button className="btn block" disabled={!!busy} onClick={() => run("generate")}>
+              {busy === "generate" ? "Enviando…" : "＋ Crear video para revisar"}
+            </button>
+            <p className="sub" style={{ textAlign: "center" }}>
+              {s.public_publishing_enabled ? "“Crear y subir” publica PÚBLICO." : "“Crear y subir” lo sube PRIVADO (la publicación pública está apagada)."}
+              {!st.configured.instant && " Arranca en la próxima revisión de la nube (máx. ~10 min)."}
+            </p>
+            {st.queued_jobs > 0 && <div className="warn">{st.queued_jobs} orden(es) en cola: la nube las ejecuta en su próxima revisión (máx. ~10 min).</div>}
             {!st.youtube.connected && <div className="warn">YouTube no está conectado. Ve a la pestaña Más → Conectar YouTube.</div>}
 
             <h2>Cola de publicaciones</h2>

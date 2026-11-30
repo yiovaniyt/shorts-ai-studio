@@ -106,7 +106,9 @@ def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
         cmd = j.get("command")
         try:
             if cmd == "generate":
-                make(repo, repo.get_settings(), secrets)
+                v = make(repo, repo.get_settings(), secrets)
+                if j.get("publish") and v:
+                    publish_now(repo, secrets, v["id"], publish)
             elif cmd == "publish":
                 publish(repo, repo.get_settings(), secrets, j["video_id"], force_private=j.get("private", True))
             elif cmd == "stats":
@@ -118,3 +120,14 @@ def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
             repo.log_error(f"job.{cmd}", str(e), j.get("video_id"))
             done.append(f"{cmd}: error {e}")
     return done
+
+
+def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None) -> dict:
+    """'Create and upload now': approve the fresh video and upload it right away.
+    Private unless public publishing has been enabled in the dashboard."""
+    from .publisher import publish_video
+
+    publish = publish or publish_video
+    repo.update_video(video_id, status="approved")
+    s = repo.get_settings()
+    return publish(repo, s, secrets, video_id, force_private=not s.public_publishing_enabled)
