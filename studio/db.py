@@ -159,7 +159,10 @@ class SupabaseRepo(Repo):
 
     def __init__(self, url: str, key: str):
         self.url = url.rstrip("/")
-        self.h = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        # New-style secret keys (sb_secret_...) go only in `apikey`; legacy service_role JWTs also as Bearer.
+        self.h = {"apikey": key, "Content-Type": "application/json"}
+        if not key.startswith("sb_"):
+            self.h["Authorization"] = f"Bearer {key}"
         self.http = httpx.Client(timeout=60)
 
     def _rest(self, method, table, params=None, body=None, prefer=None):
