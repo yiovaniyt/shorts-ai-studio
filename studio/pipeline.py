@@ -11,7 +11,8 @@ from .budget import BudgetGuard
 from .config import WORK, ChannelSettings, Secrets
 from .db import Repo
 from .providers import trends
-from .providers.llm import ClaudeScriptProvider, Script, ScriptProvider, TemplateScriptProvider, too_similar
+from .providers.llm import ClaudeScriptProvider, Script, ScriptProvider, too_similar
+from .providers.storyforge import StoryForge
 from .providers.tts import ElevenLabsTTS, KokoroTTS, TTSProvider
 from .providers.visuals import PexelsVisuals, ProceduralVisuals, VisualProvider
 from .video import audio as audio_mod
@@ -23,7 +24,7 @@ log = logging.getLogger("studio")
 
 def pick_providers(settings: ChannelSettings, secrets: Secrets, guard: BudgetGuard | None):
     writer: ScriptProvider = (ClaudeScriptProvider(secrets.anthropic_api_key, settings.llm_model, guard)
-                              if secrets.anthropic_api_key else TemplateScriptProvider())
+                              if secrets.anthropic_api_key else StoryForge())
     voice: TTSProvider = ElevenLabsTTS(secrets.elevenlabs_api_key, guard) if secrets.elevenlabs_api_key else KokoroTTS()
     visuals: VisualProvider = PexelsVisuals(secrets.pexels_api_key) if secrets.pexels_api_key else ProceduralVisuals()
     return writer, voice, visuals

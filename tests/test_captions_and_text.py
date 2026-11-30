@@ -40,3 +40,12 @@ def test_template_avoids_used_topics():
     first = p.write("x", "es", 45, [], [])
     second = p.write("x", "es", 45, [first.topic], [])
     assert first.topic != second.topic and second.hashtags[0] == "#Shorts"
+
+
+def test_storyforge_many_unique_stories():
+    from studio.providers.storyforge import StoryForge
+    f, used = StoryForge(seed=11), []
+    for _ in range(30):
+        s = f.write("x", "es", 45, used, [])
+        assert not too_similar(s.topic, used) and s.hashtags[0] == "#Shorts" and len(s.scenes) == 8
+        used.append(s.topic)
