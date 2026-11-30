@@ -311,7 +311,10 @@ function lookFor(c) {
     glasses: rng() < .15, hat: rng() < .45 ? pick(['cap', 'beanie', 'headphones', 'crown', 'tophat']) : null, hatColor: pick(PAL.shirt), ...(c.look || {}) };
 }
 const hero = makeChar(lookFor(SB.hero || { gender: 'm' }));
-const friend = makeChar(lookFor(SB.friend || { gender: rng() < .5 ? 'f' : 'm' }));
+const friendLook = lookFor(SB.friend || { gender: rng() < .5 ? 'f' : 'm' });
+while (friendLook.shirt === hero.o.shirt) friendLook.shirt = pick(PAL.shirt);   // never dress them alike
+if (friendLook.hat && friendLook.hat === hero.o.hat) friendLook.hat = null;
+const friend = makeChar(friendLook);
 const stranger = makeChar({ skin: '#f2c9a0', shirt: '#2e2546', pants: '#1e1a30', hair: 'short', hairColor: '#222', scale: 1.25 }); stranger.setFace('hidden');
 const PROP = makeProp(SB.prop || 'compass'); scene.add(PROP.g);
 // flashlight in the hero's hand
