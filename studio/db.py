@@ -158,7 +158,11 @@ class SupabaseRepo(Repo):
     BUCKET = "videos"
 
     def __init__(self, url: str, key: str):
-        self.url = url.rstrip("/")
+        url = url.strip().rstrip("/")
+        for suffix in ("/rest/v1", "/storage/v1"):
+            if url.endswith(suffix):
+                url = url[: -len(suffix)]
+        self.url = url
         # New-style secret keys (sb_secret_...) go only in `apikey`; legacy service_role JWTs also as Bearer.
         self.h = {"apikey": key, "Content-Type": "application/json"}
         if not key.startswith("sb_"):
