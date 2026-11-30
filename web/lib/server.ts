@@ -31,10 +31,22 @@ export class HttpError extends Error {
   constructor(status: number, msg: string) { super(msg); this.status = status; }
 }
 
+// Accept the names set by the Vercel ↔ Supabase integration (old and new key styles).
+export function supabaseUrl() {
+  const v = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  if (!v) throw new HttpError(500, "Falta NEXT_PUBLIC_SUPABASE_URL en Vercel (conecta la integración de Supabase).");
+  return v;
+}
+export function serviceKey() {
+  const v = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!v) throw new HttpError(500, "Falta SUPABASE_SERVICE_ROLE_KEY en Vercel (conecta la integración de Supabase).");
+  return v;
+}
+
 let _admin: SupabaseClient | null = null;
 export function db(): SupabaseClient {
   if (!_admin) {
-    _admin = createClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    _admin = createClient(supabaseUrl(), serviceKey(), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }
@@ -110,7 +122,7 @@ export async function dispatch(command: string, inputs: Record<string, string> =
 // (also server-only), so there is one less secret to configure.
 function stateKey() {
   return process.env.OAUTH_STATE_SECRET ||
-    crypto.createHash("sha256").update("oauth-state:" + env("SUPABASE_SERVICE_ROLE_KEY")).digest("hex");
+    crypto.createHash("sha256").update("oauth-state:" + serviceKey()).digest("hex");
 }
 export function signState(payload: object) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");

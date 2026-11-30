@@ -5,7 +5,9 @@ let client: SupabaseClient | null = null;
 // Uses the PUBLIC (anon/publishable) key only for login. Data goes through our server API.
 export function supa(): SupabaseClient {
   if (!client) {
-    client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+    client = createClient(url, key, {
       auth: { persistSession: true, autoRefreshToken: true },
     });
   }
