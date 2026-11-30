@@ -50,7 +50,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       STUDIO_WORKDIR: ${{ github.workspace }}/work
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -115,6 +115,25 @@ jobs:
       - name: Install Python dependencies
         if: steps.gate.outputs.skip != 'true' && steps.work.outputs.skip != 'true'
         run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.skip != 'true' && steps.work.outputs.skip != 'true'
+        with:
+          node-version: "22"
+
+      - name: Cache Chromium for 3D animation
+        if: steps.gate.outputs.skip != 'true' && steps.work.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.63.0-chromium
+
+      - name: Install 3D animator (three.js + headless Chromium)
+        if: steps.gate.outputs.skip != 'true' && steps.work.outputs.skip != 'true'
+        run: |
+          cd animator
+          npm install --no-audit --no-fund --loglevel=error
+          npx playwright install --with-deps chromium
 
       - name: Cache free voice model (Kokoro)
         if: steps.gate.outputs.skip != 'true' && steps.work.outputs.skip != 'true'

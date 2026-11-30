@@ -62,14 +62,14 @@ def main(argv=None):
 
         from .db import LocalRepo
         from .pipeline import make_video
-        from .providers.llm import TemplateScriptProvider
+        from .providers.storyforge import StoryForge
         from .providers.tts import KokoroTTS
         from .providers.visuals import ProceduralVisuals
 
         local = LocalRepo()
         s = local.get_settings()
         s.language, s.require_approval = a.lang, True
-        v = make_video(local, s, Secrets(), providers=(TemplateScriptProvider(seed=1), KokoroTTS(), ProceduralVisuals()), keep_work=True)
+        v = make_video(local, s, Secrets(), providers=(StoryForge(), KokoroTTS(), ProceduralVisuals()), keep_work=True)
         shutil.copy(v["local_path"], a.out)
         print(json.dumps({"out": a.out, "title": v["title"], "duration": v["duration"]}, ensure_ascii=False))
     return 0

@@ -247,6 +247,11 @@ export default function Panel() {
             <div className="card">
               <label className="f"><span>Temática del canal</span>
                 <textarea className="in" value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })} /></label>
+              <label className="f"><span>Estilo visual</span>
+                <select className="in" value={form.visual_style || "3d"} onChange={(e) => setForm({ ...form, visual_style: e.target.value })}>
+                  <option value="3d">Animación 3D con personajes</option>
+                  <option value="stock">Clips reales (Pexels) / imágenes</option>
+                  <option value="mix">Mixto</option></select></label>
               <label className="f"><span>Idioma</span>
                 <select className="in" value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>
                   <option value="es">Español</option><option value="en">English</option></select></label>
@@ -268,7 +273,7 @@ export default function Panel() {
                 <Switch on={form.made_for_kids} onChange={(v) => setForm({ ...form, made_for_kids: v })} /></div>
             </div>
             <button className="btn red block" disabled={busy === "save"} onClick={() => save({
-              theme: form.theme, language: form.language, voice_id: form.voice_id, duration_seconds: form.duration_seconds,
+              theme: form.theme, language: form.language, visual_style: form.visual_style || "3d", voice_id: form.voice_id, duration_seconds: form.duration_seconds,
               daily_budget_usd: +form.daily_budget_usd, synthetic_media: form.synthetic_media, made_for_kids: form.made_for_kids,
             }, "Ajustes guardados")}>Guardar ajustes</button>
           </>

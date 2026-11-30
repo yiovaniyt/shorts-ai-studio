@@ -47,5 +47,5 @@ def test_storyforge_many_unique_stories():
     f, used = StoryForge(seed=11), []
     for _ in range(30):
         s = f.write("x", "es", 45, used, [])
-        assert not too_similar(s.topic, used) and s.hashtags[0] == "#Shorts" and len(s.scenes) == 8
+        assert not too_similar(s.topic, used) and s.hashtags[0] == "#Shorts" and len(s.scenes) == 10
         used.append(s.topic)

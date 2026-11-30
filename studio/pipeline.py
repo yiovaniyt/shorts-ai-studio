@@ -15,6 +15,7 @@ from .providers.llm import ClaudeScriptProvider, Script, ScriptProvider, too_sim
 from .providers.storyforge import StoryForge
 from .providers.tts import ElevenLabsTTS, KokoroTTS, TTSProvider
 from .providers.visuals import PexelsVisuals, ProceduralVisuals, VisualProvider
+from .video import animated
 from .video import audio as audio_mod
 from .video.captions import build_ass
 from .video.render import SceneClip, render, scene_times, thumbnail, verify_playable
@@ -54,26 +55,41 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
         script = write_script(writer, settings, repo, secrets)
         repo.update_video(vid, topic=script.topic, title=script.title, script=script.to_dict())
         speech = voice.speak(script.narration, settings.language, settings.voice_id, work)
-        total = speech.duration + 0.6
         counts = [len(s.narration.split()) for s in script.scenes]
-        durs = scene_times(speech.words, counts, total)
-        clips, credits = [], []
-        for i, (s, d) in enumerate(zip(script.scenes, durs)):
-            v = visuals.fetch(s.visual_query, s.mood, work, i)
-            clips.append(SceneClip(v.path, v.kind, d))
-            credits.append({"source": v.source, "credit": v.credit, "url": v.url})
-        ass = build_ass(speech.words, script.keywords, work / "captions.ass", hook_text=script.title if len(script.title) <= 40 else None)
-        cuts = [sum(durs[:i]) for i in range(1, len(durs))]
         mood = script.scenes[0].mood if script.scenes else "mystery"
-        mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=hash(vid) % 1000)
-        mp4 = render(clips, ass, mixed, work / "final.mp4", work)
+        ass = build_ass(speech.words, script.keywords, work / "captions.ass",
+                        hook_text=script.title if len(script.title) <= 40 else None)
+        credits = []
+        use3d = settings.visual_style in ("3d", "mix") and bool(script.anim) and animated.available()
+        if use3d:
+            # 3D block-character animation (three.js), with a "PART 2" end card
+            total = speech.duration + animated.END_CARD
+            durs = scene_times(speech.words, counts, total)
+            sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000)
+            frames = animated.render_frames(sb, work, log=log.info)
+            cuts = [sh["t0"] for sh in sb["shots"][1:]]
+            mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000)
+            mp4 = animated.encode(frames, ass, mixed, work / "final.mp4", total)
+            visuals_name = "3d"
+        else:
+            total = speech.duration + 0.6
+            durs = scene_times(speech.words, counts, total)
+            clips = []
+            for i, (s, d) in enumerate(zip(script.scenes, durs)):
+                v = visuals.fetch(s.visual_query, s.mood, work, i)
+                clips.append(SceneClip(v.path, v.kind, d))
+                credits.append({"source": v.source, "credit": v.credit, "url": v.url})
+            cuts = [sum(durs[:i]) for i in range(1, len(durs))]
+            mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000)
+            mp4 = render(clips, ass, mixed, work / "final.mp4", work)
+            visuals_name = visuals.name
         info = verify_playable(mp4)
         thumb = thumbnail(mp4, work / "thumb.jpg")
         remote_mp4 = repo.upload_file(mp4, f"{vid}/final.mp4", "video/mp4")
         remote_thumb = repo.upload_file(thumb, f"{vid}/thumb.jpg", "image/jpeg")
         status = "pending_approval" if settings.require_approval else "approved"
         repo.update_video(vid, status=status, file=remote_mp4, thumb=remote_thumb, duration=info["duration"],
-                          providers={"script": script.provider, "voice": speech.provider, "visuals": visuals.name},
+                          providers={"script": script.provider, "voice": speech.provider, "visuals": visuals_name},
                           credits=credits, local_path=str(mp4))
         log.info("video %s ready (%s, %.1fs)", vid, status, info["duration"])
         return repo.get_video(vid)

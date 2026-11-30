@@ -1,0 +1,9 @@
+{
+  "name": "shorts-animator",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "three": "0.160.0",
+    "playwright": "1.63.0"
+  }
+}

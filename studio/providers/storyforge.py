@@ -45,6 +45,9 @@ OBJECTS = [
     ("door", "una puerta diminuta", "f", "a tiny door", "tiny door in wall"),
 ]
 
+# 3D twist effect for each twist line (same order in both languages)
+TWIST_FX = ["note", "lights", "voice", "glow", "mirror", "date", "countdown", "footsteps"]
+
 TWISTS = {
     "es": [
         ("Y en la última página estaba escrito su nombre… con su propia letra.", "handwriting notebook close up", "tense"),
@@ -144,8 +147,26 @@ class StoryForge(ScriptProvider):
             tags = ["#Shorts", "#mystery", "#story", "#suspense"]
             desc = f"{hero} finds {en_obj} {en_in}. An original family-friendly mystery. What happens in Part 2?"
             kws = [hero, en_obj.split()[-1], en_place.split()[-1], "nobody", "night", "name", "voice", "tomorrow"]
+        actions = ["hook", "intro", "flashlight", "discover", "inspect", "twist", "run", "cliff"]
+        lines = [(n, q, m, a) for (n, q, m), a in zip(lines, actions)]
+        if seconds >= 40:   # longer cut: two extra suspense beats
+            if lang == "es":
+                extra1 = (self.rng.choice(["El viento sopló y algo crujió muy cerca.", "De pronto, la linterna parpadeó dos veces.",
+                                           "Cada paso sonaba más fuerte que el anterior."]), "dark night wind", "tense", "flashlight")
+                extra2 = (self.rng.choice(["Tenía símbolos que nunca había visto en ningún libro.", "Estaba tibio… como si alguien acabara de tocarlo.",
+                                           "Y debajo tenía grabada una fecha muy extraña."]), oq, "mystery", "inspect")
+            else:
+                extra1 = (self.rng.choice(["The wind blew and something creaked very close.", "Suddenly, the flashlight flickered twice.",
+                                           "Every step sounded louder than the last."]), "dark night wind", "tense", "flashlight")
+                extra2 = (self.rng.choice(["It had symbols they had never seen in any book.", "It was warm… as if someone had just touched it.",
+                                           "And underneath, a very strange date was carved."]), oq, "mystery", "inspect")
+            lines = lines[:3] + [extra1] + lines[3:5] + [extra2] + lines[5:]
         if seconds < 38:   # shorter cut for 30-35 s
             lines = [lines[0], lines[2], lines[3], lines[5], lines[7]]
-        scenes = [Scene(n, q, m) for n, q, m in lines]
+        scenes = [Scene(n, q, m, a) for n, q, m, a in lines]
+        fx = TWIST_FX[TWISTS[lang].index(twist)]
+        note = {"note": hero, "date": "MAÑANA" if lang == "es" else "TOMORROW"}.get(fx)
+        anim = {"set": key, "prop": okey, "twist": "note" if fx == "date" else ("lights" if fx == "lights" else fx),
+                "note_text": note, "hero": {"name": hero, "gender": g}}
         return Script(topic=topic, title=title[:90], hook=scenes[0].narration, scenes=scenes, description=desc + "\n\n" + " ".join(tags),
-                      hashtags=tags, keywords=kws, language=lang, provider="storyforge")
+                      hashtags=tags, keywords=kws, language=lang, provider="storyforge", anim=anim)

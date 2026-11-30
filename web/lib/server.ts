@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   synthetic_media: true,
   made_for_kids: false,
   llm_model: "claude-opus-5-5",
+  visual_style: "3d",
   prepare_hours_ahead: 3.0,
   job_queue: [] as any[],
 };

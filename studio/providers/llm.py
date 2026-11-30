@@ -14,6 +14,7 @@ class Scene:
     narration: str
     visual_query: str          # English search query for stock footage / image prompt
     mood: str = "mystery"
+    anim: str | None = None    # 3D action: hook|intro|flashlight|discover|inspect|twist|run|talk|cliff
 
 
 @dataclass
@@ -27,6 +28,7 @@ class Script:
     keywords: list[str] = field(default_factory=list)   # words to highlight in captions
     language: str = "es"
     provider: str = "template"
+    anim: dict = field(default_factory=dict)   # 3D: {"set", "prop", "twist", "note_text", "hero": {"name","gender"}}
 
     @property
     def narration(self) -> str:

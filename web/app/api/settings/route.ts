@@ -18,6 +18,10 @@ export const POST = handle(async (req) => {
     if (!["es", "en"].includes(body.language)) throw new HttpError(400, "Idioma inválido.");
     next.language = body.language;
   }
+  if ("visual_style" in body) {
+    if (!["3d", "stock", "mix"].includes(body.visual_style)) throw new HttpError(400, "Estilo visual inválido.");
+    next.visual_style = body.visual_style;
+  }
   if ("duration_seconds" in body) next.duration_seconds = Math.max(30, Math.min(60, Math.round(Number(body.duration_seconds) || 45)));
   if ("voice_id" in body) next.voice_id = String(body.voice_id).slice(0, 100).trim() || "auto";
   if ("daily_budget_usd" in body) next.daily_budget_usd = Math.max(0, Math.min(100, Number(body.daily_budget_usd) || 0));
