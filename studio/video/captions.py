@@ -19,6 +19,9 @@ def group_words(words: list[Word], max_chars: int = 14, max_words: int = 3) -> l
     for w in words:
         cur.append(w)
         text = " ".join(x.text for x in cur)
+        short = max_words == 1 and len(clean(w.text)) <= 3 and len(cur) < 2 and not re.search(r"[.,!?:;…]$", w.text)
+        if short:
+            continue   # one-word captions: glue tiny words ("de", "la", "un") to the next word
         if len(cur) >= max_words or len(text) >= max_chars or re.search(r"[.,!?:;…]$", w.text):
             groups.append(cur)
             cur = []
@@ -34,7 +37,8 @@ def ts(t: float) -> str:
     return f"{int(h)}:{int(m):02d}:{s:05.2f}"
 
 
-def build_ass(words: list[Word], keywords: list[str], out: Path, font: str = "Luckiest Guy", hook_text: str | None = None) -> Path:
+def build_ass(words: list[Word], keywords: list[str], out: Path, font: str = "Luckiest Guy", hook_text: str | None = None,
+              max_words: int = 3) -> Path:
     keys = {clean(k) for k in keywords if k}
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -44,14 +48,14 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{font},118,&H00FFFFFF,&H00FFFFFF,&H00101010,&H96000000,0,0,0,0,100,100,2,0,1,9,5,5,60,60,0,1
+Style: Cap,{font},{132 if max_words == 1 else 118},&H00FFFFFF,&H00FFFFFF,&H00101010,&H96000000,0,0,0,0,100,100,2,0,1,9,5,5,60,60,0,1
 Style: Hook,{font},84,&H003BD4FF,&H00FFFFFF,&H00101010,&H96000000,0,0,0,0,100,100,1,0,1,8,4,8,60,60,170,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = []
-    groups = group_words(words)
+    groups = group_words(words, max_words=max_words)
     hi = 0
     for gi, g in enumerate(groups):
         start = g[0].start

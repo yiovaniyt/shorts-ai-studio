@@ -19,25 +19,29 @@ def available() -> bool:
     return shutil.which("node") is not None and (ANIMATOR / "engine.js").exists() and (ANIMATOR / "node_modules" / "three").exists()
 
 
-def build_storyboard(script: Script, durations: list[float], seed: int) -> dict:
-    """One or two shots per scene (long scenes get a second camera angle for faster cutting)."""
+def build_storyboard(script: Script, durations: list[float], seed: int, words=None) -> dict:
+    """Fast cutting like popular Shorts: each scene is split into ~1.4 s shots that cycle camera variants."""
+    import random
+    rnd = random.Random(seed)
     shots, t = [], 0.0
     for i, (sc, d) in enumerate(zip(script.scenes, durations)):
         action = sc.anim or ("hook" if i == 0 else "talk")
-        if d > 3.4 and action not in ("hook", "cliff", "twist"):
-            shots.append({"t0": round(t, 3), "action": action, "v": 0})
-            shots.append({"t0": round(t + d * 0.5, 3), "action": action, "v": 1})
-        else:
-            shots.append({"t0": round(t, 3), "action": action, "v": i % 2})
+        cap = {"hook": 2, "twist": 2, "cliff": 1, "run": 2}.get(action, 4)
+        n = max(1, min(cap, round(d / 1.4)))
+        for k in range(n):
+            shots.append({"t0": round(t + d * k / n, 3), "action": action, "v": k})
         t += d
     total = round(t, 3)
     lang = script.language
     a = script.anim or {}
+    hero = a.get("hero", {"gender": "m"})
     cards = [{"t0": round(total - END_CARD + 0.2, 3), "t1": total + 1,
               "text": "PARTE 2" if lang == "es" else "PART 2",
               "sub": "¿QUÉ PASARÁ?" if lang == "es" else "WHAT HAPPENS NEXT?"}]
     return {"fps": FPS, "duration": total, "seed": seed, "set": a.get("set", "forest"), "prop": a.get("prop", "compass"),
-            "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": a.get("hero", {"gender": "m"}),
+            "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": hero,
+            "friend": {"gender": rnd.choice("fm")},
+            "words": [[round(w.start, 3), round(w.end, 3)] for w in (words or [])],
             "shots": shots, "cards": cards}
 
 

@@ -57,15 +57,17 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
         speech = voice.speak(script.narration, settings.language, settings.voice_id, work)
         counts = [len(s.narration.split()) for s in script.scenes]
         mood = script.scenes[0].mood if script.scenes else "mystery"
+        use3d_style = settings.visual_style in ("3d", "mix") and bool(script.anim)
         ass = build_ass(speech.words, script.keywords, work / "captions.ass",
-                        hook_text=script.title if len(script.title) <= 40 else None)
+                        hook_text=script.title if len(script.title) <= 40 else None,
+                        max_words=1 if use3d_style else 3)
         credits = []
         use3d = settings.visual_style in ("3d", "mix") and bool(script.anim) and animated.available()
         if use3d:
             # 3D block-character animation (three.js), with a "PART 2" end card
             total = speech.duration + animated.END_CARD
             durs = scene_times(speech.words, counts, total)
-            sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000)
+            sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000, words=speech.words)
             frames = animated.render_frames(sb, work, log=log.info)
             cuts = [sh["t0"] for sh in sb["shots"][1:]]
             mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000)
