@@ -119,4 +119,6 @@ def test_series_three_parts_then_new_story():
     assert [e for _, e, _ in seen] == [1, 2, 3, 1, 2, 3]
     assert seen[0][0] == seen[1][0] == seen[2][0] and seen[3][0] != seen[0][0]   # same story for 3 parts, then a new one
     assert "Parte 1: https://youtube.com/shorts/x0" in seen[2][2].description      # part 3 links to earlier parts
-    assert seen[2][2].scenes[-1].anim == "cliff" and "Parte" in seen[0][2].scenes[-1].narration
+    assert seen[0][2].scenes[-1].anim.startswith("cliff") and "Parte 2" in seen[0][2].scenes[-1].narration
+    assert seen[2][2].scenes[-1].anim.startswith("lesson") and seen[2][2].anim["lesson"]          # part 3 ends with the lesson
+    assert seen[1][2].scenes[1].narration.startswith("En la parte anterior")             # recap in part 2

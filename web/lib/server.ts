@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   made_for_kids: false,
   llm_model: "claude-opus-5-5",
   visual_style: "3d",
+  story_style: "lessons",
   prepare_hours_ahead: 3.0,
   job_queue: [] as any[],
 };

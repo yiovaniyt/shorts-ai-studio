@@ -18,6 +18,10 @@ export const POST = handle(async (req) => {
     if (!["es", "en"].includes(body.language)) throw new HttpError(400, "Idioma inválido.");
     next.language = body.language;
   }
+  if ("story_style" in body) {
+    if (!["lessons", "adventure"].includes(body.story_style)) throw new HttpError(400, "Tipo de historia inválido.");
+    next.story_style = body.story_style;
+  }
   if ("visual_style" in body) {
     if (!["3d", "stock", "mix"].includes(body.visual_style)) throw new HttpError(400, "Estilo visual inválido.");
     next.visual_style = body.visual_style;

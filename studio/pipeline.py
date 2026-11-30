@@ -55,12 +55,16 @@ def next_series(repo: Repo, settings: ChannelSettings):
 
 
 def series_script(repo: Repo, settings: ChannelSettings):
+    from .providers import lessons as lessons_mod
     from .providers import series as series_mod
     spec, n = next_series(repo, settings)
     if spec is None:
         keys = [v["series"]["key"] for v in repo.list_videos(limit=200) if v.get("series")]
-        spec = series_mod.new_series(settings.language, keys)
-    script = series_mod.episode(spec, n)
+        if settings.story_style == "lessons" and settings.language == "es":
+            spec = lessons_mod.new_lesson_series(keys)
+        else:
+            spec = series_mod.new_series(settings.language, keys)
+    script = lessons_mod.lesson_episode(spec, n) if spec.get("kind") == "lesson" else series_mod.episode(spec, n)
     prev = sorted((v for v in repo.list_videos(limit=60) if (v.get("series") or {}).get("key") == spec["key"]
                    and v.get("youtube_url") and v["series"]["episode"] < n), key=lambda v: v["series"]["episode"])
     if prev:

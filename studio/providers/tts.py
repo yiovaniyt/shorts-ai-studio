@@ -126,7 +126,7 @@ class KokoroTTS(TTSProvider):
         sentences = [s for s in re.split(r"(?<=[.!?…])\s+", text.strip()) if s]
         sr, chunks, words, t = 24000, [], [], 0.0
         for s in sentences:
-            audio, sr = k.create(s, voice=v, speed=1.08, lang="es" if language == "es" else "en-us")
+            audio, sr = k.create(s, voice=v, speed=0.98, lang="es" if language == "es" else "en-us")
             audio = trim_silence(audio)
             dur = len(audio) / sr
             toks = s.split()
@@ -136,8 +136,8 @@ class KokoroTTS(TTSProvider):
                 a = t + dur * acc / tot
                 acc += wt
                 words.append(Word(w, round(a, 3), round(t + dur * acc / tot, 3)))
-            chunks += [audio, np.zeros(int(0.18 * sr), dtype=audio.dtype)]
-            t += dur + 0.18
+            chunks += [audio, np.zeros(int(0.32 * sr), dtype=audio.dtype)]
+            t += dur + 0.32
         raw = out_dir / "voice_raw.wav"
         sf.write(raw, np.concatenate(chunks), sr)
         wav = to_wav(raw, out_dir / "voice.wav")

@@ -27,13 +27,18 @@ def build_storyboard(script: Script, durations: list[float], seed: int, words=No
     rnd = random.Random(seed)
     shots, t = [], 0.0
     for i, (sc, d) in enumerate(zip(script.scenes, durations)):
-        action, _, fx = (sc.anim or ("hook" if i == 0 else "talk")).partition(":")
-        cap = {"hook": 2, "twist": 2, "cliff": 1, "run": 2, "portal": 2, "meet": 2}.get(action, 4)
+        raw, _, who = (sc.anim or ("hook" if i == 0 else "talk")).partition("@")
+        action, _, fx = raw.partition(":")
+        if a.get("lesson") is not None or a.get("kid3"):
+            action = {"hook": "opener"}.get(action, action)   # everyday stories open calmly, not with a scare
+        cap = {"hook": 2, "twist": 2, "cliff": 1, "run": 2, "portal": 2, "meet": 2, "lesson": 1, "kick": 1, "decide": 1, "adultin": 1}.get(action, 4)
         n = max(1, min(cap, round(d / 1.4)))
         for k in range(n):
             sh = {"t0": round(t + d * k / n, 3), "action": action, "v": k, "set": sc.place or a.get("set", "forest")}
             if fx:
                 sh["fx"] = fx
+            if who:
+                sh["who"] = who
             shots.append(sh)
         t += d
     total = round(t, 3)
@@ -45,11 +50,15 @@ def build_storyboard(script: Script, durations: list[float], seed: int, words=No
         nxt = (ep or 1) + 1
         card = {"text": f"PARTE {nxt}" if es else f"PART {nxt}", "sub": "¿QUÉ PASARÁ?" if es else "WHAT HAPPENS NEXT?"}
     cards = [{"t0": round(total - END_CARD + 0.2, 3), "t1": total + 1, **card}]
+    if a.get("lesson"):
+        tl = next((sh["t0"] for sh in shots if sh["action"] == "lesson"), total - END_CARD)
+        cards = [{"t0": round(tl, 3), "t1": total + 1, "text": "ENSEÑANZA", "sub": a["lesson"], "lesson": True}]
     if ep:
         cards.insert(0, {"t0": 0, "t1": 1.3, "text": f"PARTE {ep}" if es else f"PART {ep}", "sub": "", "small": True})
     return {"fps": FPS, "duration": total, "seed": seed, "set": a.get("set", "forest"), "prop": a.get("prop", "compass"),
             "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": a.get("hero", {"gender": "m"}),
             "friend": a.get("friend") or {"gender": rnd.choice("fm")},
+            "kid3": a.get("kid3"), "adult": a.get("adult"), "kind": "lesson" if a.get("kid3") else "adventure",
             "words": [[round(w.start, 3), round(w.end, 3)] for w in (words or [])],
             "shots": shots, "cards": cards, "episode": ep, "parts": parts}
 
@@ -102,10 +111,29 @@ def sound_events(sb: dict) -> list[dict]:
             ev += [{"t": t0, "kind": "riser", "gain": .6}, {"t": t0 + .3, "kind": "sparkle", "gain": 1.1}] if v % 2 == 0 else []
         elif a == "celebrate":
             ev += [{"t": t0, "kind": "sparkle", "gain": 1.2}, {"t": t0 + .1, "kind": "pop"}, {"t": t0 + .5, "kind": "pop"}]
+        elif a == "kick":
+            ev += [{"t": t0 + d * .45, "kind": "hit", "gain": .9}, {"t": t0 + d * .47, "kind": "whoosh", "gain": 1.1}]
+        elif a in ("react", "decide"):
+            ev += [{"t": t0, "kind": "hit", "gain": .8}, {"t": t0 + .05, "kind": "pop", "gain": .9}]
+        elif a == "think":
+            ev += [{"t": t0 + .1, "kind": "pop", "gain": .6}] if v == 0 else []
+        elif a in ("hug", "give", "grow"):
+            ev += [{"t": t0 + .2, "kind": "sparkle", "gain": .9}] if v == 0 else []
+        elif a == "argue":
+            ev += [{"t": t0, "kind": "hit", "gain": .7}]
+        elif a in ("walk", "opener", "adultin"):
+            ev += [{"t": t0 + k * .45, "kind": "step", "gain": .35} for k in range(int(d / .45))]
+        elif a == "help":
+            ev += [{"t": t0 + k * .5, "kind": "click", "gain": .7} for k in range(int(d / .5))]
+        elif a == "group":
+            ev += [{"t": t0 + .1, "kind": "pop", "gain": .6}]
         elif a == "pet":
             ev += [{"t": t0 + .1, "kind": "pop", "gain": .8}, {"t": t0 + .6, "kind": "click", "gain": .8}]
     for c in sb.get("cards", []):
-        ev += [{"t": c["t0"], "kind": "boom", "gain": 1.0}, {"t": c["t0"], "kind": "sting", "gain": 1.0}]
+        if c.get("small"):
+            continue
+        ev += [{"t": c["t0"], "kind": "sparkle", "gain": 1.0}, {"t": c["t0"], "kind": "sting", "gain": 1.0}] if c.get("lesson") else \
+              [{"t": c["t0"], "kind": "boom", "gain": 1.0}, {"t": c["t0"], "kind": "sting", "gain": 1.0}]
     return ev
 
 

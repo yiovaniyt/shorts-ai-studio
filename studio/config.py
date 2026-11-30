@@ -45,6 +45,7 @@ class ChannelSettings:
     synthetic_media: bool = True    # declare altered/synthetic content to YouTube
     made_for_kids: bool = False
     llm_model: str = "claude-opus-5-5"
+    story_style: str = "lessons"    # "lessons" (stories with a moral) | "adventure" (mystery series)
     visual_style: str = "3d"        # "3d" animated characters | "stock" real clips | "mix" (3D for stories)
     prepare_hours_ahead: float = 3.0
     # Orders left by the dashboard (picked up by the next cloud run): [{"id","command","video_id","private"}]
