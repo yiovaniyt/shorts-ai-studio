@@ -62,3 +62,10 @@ insert into public.settings (id, data) values (1, '{}'::jsonb) on conflict (id) 
 
 -- Private storage bucket for rendered videos and thumbnails (served to the dashboard via signed URLs).
 insert into storage.buckets (id, name, public) values ('videos', 'videos', false) on conflict (id) do nothing;
+
+-- Explicit grants: only the server role (service_role) may use these tables through the Data API.
+-- anon/authenticated (browser roles) get nothing.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.settings, public.videos, public.costs, public.errors, public.oauth_tokens to service_role;
+grant usage, select on all sequences in schema public to service_role;
+revoke all on public.settings, public.videos, public.costs, public.errors, public.oauth_tokens from anon, authenticated;
