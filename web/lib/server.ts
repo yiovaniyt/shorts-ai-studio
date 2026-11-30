@@ -89,17 +89,23 @@ export async function dispatch(command: string, inputs: Record<string, string> =
   if (r.status !== 204) throw new HttpError(502, `GitHub respondió ${r.status}: ${(await r.text()).slice(0, 300)}`);
 }
 
-// ---- OAuth state (CSRF protection), signed with OAUTH_STATE_SECRET ----
+// ---- OAuth state (CSRF protection) ----
+// Signed with OAUTH_STATE_SECRET if set; otherwise with a key derived from the service role key
+// (also server-only), so there is one less secret to configure.
+function stateKey() {
+  return process.env.OAUTH_STATE_SECRET ||
+    crypto.createHash("sha256").update("oauth-state:" + env("SUPABASE_SERVICE_ROLE_KEY")).digest("hex");
+}
 export function signState(payload: object) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const sig = crypto.createHmac("sha256", env("OAUTH_STATE_SECRET")).update(body).digest("base64url");
+  const sig = crypto.createHmac("sha256", stateKey()).update(body).digest("base64url");
   return `${body}.${sig}`;
 }
 
 export function verifyState(state: string): any {
   const [body, sig] = (state || "").split(".");
   if (!body || !sig) throw new HttpError(400, "Estado OAuth inválido.");
-  const expected = crypto.createHmac("sha256", env("OAUTH_STATE_SECRET")).update(body).digest("base64url");
+  const expected = crypto.createHmac("sha256", stateKey()).update(body).digest("base64url");
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw new HttpError(400, "Firma OAuth inválida.");
   const data = JSON.parse(Buffer.from(body, "base64url").toString());
   if (Date.now() - data.ts > 10 * 60 * 1000) throw new HttpError(400, "La autorización expiró; vuelve a intentarlo.");
