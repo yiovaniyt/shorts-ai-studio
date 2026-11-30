@@ -1,14 +1,14 @@
 name: Studio
 
 # Runs the Shorts AI Studio engine in the cloud.
-# - Every 30 minutes: `tick` (prepares videos for upcoming slots and publishes approved ones).
+# - Every hour: `tick` (also runs orders queued from the dashboard) (prepares videos for upcoming slots and publishes approved ones).
 #   Slots are computed in America/Chicago inside the code, so daylight-saving time is handled there.
 # - Once a day: refresh YouTube stats.
 # - Manually (GitHub app/website or the dashboard): demo, generate, publish, stats, init-settings.
 
 on:
   schedule:
-    - cron: "7,37 * * * *"   # every 30 min (UTC). Off-the-hour minutes avoid GitHub's busiest times.
+    - cron: "7 * * * *"      # hourly (UTC). Keeps a private repo inside the free 2,000 Actions minutes/month.
     - cron: "23 11 * * *"    # daily stats refresh
   workflow_dispatch:
     inputs:

@@ -46,6 +46,8 @@ class ChannelSettings:
     made_for_kids: bool = False
     llm_model: str = "claude-opus-5-5"
     prepare_hours_ahead: float = 3.0
+    # Orders left by the dashboard (picked up by the next cloud run): [{"id","command","video_id","private"}]
+    job_queue: list = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "ChannelSettings":

@@ -65,3 +65,24 @@ def test_publish_only_approved_and_due():
     now = dt.datetime(2026, 11, 30, 8, 50, tzinfo=CHI)
     tick(r, now=now, make=lambda *a, **k: None, publish=lambda repo, s, sec, vid: published.append(repo.get_video(vid)["topic"]))
     assert published == ["a"]
+
+
+def test_dashboard_jobs_run_once_even_if_retried():
+    r = _repo(False)          # jobs run even with automation off
+    s = r.get_settings()
+    s.job_queue = [{"id": "j1", "command": "generate"}]
+    r.save_settings(s)
+    made = []
+    fake = lambda repo, settings, secrets, slot_key=None: made.append(1)
+    tick(r, make=fake)
+    tick(r, make=fake)
+    assert made == [1] and r.get_settings().job_queue == []
+
+
+def test_failed_job_is_logged_not_repeated():
+    r = _repo(False)
+    s = r.get_settings()
+    s.job_queue = [{"id": "j2", "command": "publish", "video_id": "nope"}]
+    r.save_settings(s)
+    rep = tick(r, publish=lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
+    assert "error" in rep["jobs"][0] and r.get_settings().job_queue == []

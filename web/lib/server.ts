@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   made_for_kids: false,
   llm_model: "claude-opus-5-5",
   prepare_hours_ahead: 3.0,
+  job_queue: [] as any[],
 };
 
 export function env(name: string): string {
@@ -71,6 +72,21 @@ export async function getSettings() {
   const { data, error } = await db().from("settings").select("data").eq("id", 1).maybeSingle();
   if (error) throw new HttpError(500, `Supabase: ${error.message}`);
   return { ...DEFAULT_SETTINGS, ...(data?.data || {}) };
+}
+
+/** Sends an order to the cloud engine. With GITHUB_TOKEN it starts GitHub Actions right away;
+ * without it, the order waits in Supabase and the hourly cloud run picks it up. */
+export async function order(command: string, inputs: Record<string, string> = {}): Promise<"now" | "queued"> {
+  if (process.env.GITHUB_TOKEN && process.env.GITHUB_REPO) {
+    await dispatch(command, inputs);
+    return "now";
+  }
+  const cur = await getSettings();
+  const job = { id: crypto.randomUUID(), command, video_id: inputs.video_id || null, private: inputs.private !== "false", at: new Date().toISOString() };
+  const queue = [...(cur.job_queue || []), job].slice(-20);
+  const { error } = await db().from("settings").upsert({ id: 1, data: { ...cur, job_queue: queue }, updated_at: new Date().toISOString() });
+  if (error) throw new HttpError(500, `Supabase: ${error.message}`);
+  return "queued";
 }
 
 /** Triggers the GitHub Actions "Studio" workflow (runs in the cloud). */

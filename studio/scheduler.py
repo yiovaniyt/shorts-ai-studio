@@ -46,13 +46,14 @@ def tick(repo: Repo, secrets: Secrets | None = None, now: dt.datetime | None = N
 
     secrets = secrets or Secrets()
     now = now or dt.datetime.now(dt.timezone.utc)
+    make = make or make_video
+    publish = publish or publish_video
+    report = {"prepared": [], "published": [], "skipped": [], "jobs": []}
+    report["jobs"] = process_jobs(repo, secrets, make, publish)
     settings = repo.get_settings()
-    report = {"prepared": [], "published": [], "skipped": []}
     if not settings.automation_enabled:
         report["skipped"].append("automation disabled")
         return report
-    make = make or make_video
-    publish = publish or publish_video
     for s in upcoming_slots(now, settings, settings.prepare_hours_ahead):
         key = slot_key(s)
         if repo.video_for_slot(key):
@@ -75,7 +76,8 @@ def tick(repo: Repo, secrets: Secrets | None = None, now: dt.datetime | None = N
         key = v.get("slot_key")
         if key:
             when = dt.datetime.strptime(key, "%Y-%m-%dT%H:%M").replace(tzinfo=ZoneInfo(settings.timezone))
-            if when - now.astimezone(ZoneInfo(settings.timezone)) > dt.timedelta(minutes=15):
+            # hourly runs: upload up to 75 min early; public uploads are scheduled with publishAt = slot time
+            if when - now.astimezone(ZoneInfo(settings.timezone)) > dt.timedelta(minutes=75):
                 continue
         try:
             publish(repo, settings, secrets, v["id"])
@@ -84,3 +86,35 @@ def tick(repo: Repo, secrets: Secrets | None = None, now: dt.datetime | None = N
             repo.log_error("tick.publish", str(e), v["id"])
             report["skipped"].append(f"publish {v['id']}: {e}")
     return report
+
+
+def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
+    """Run orders queued from the dashboard. Each job is removed from the queue *before* it runs,
+    so a crashed or timed-out run can never execute the same order twice."""
+    from .publisher import refresh_stats
+
+    settings = repo.get_settings()
+    jobs = list(settings.job_queue or [])[:5]
+    if not jobs:
+        return []
+    ids = {j.get("id") for j in jobs}
+    fresh = repo.get_settings()
+    fresh.job_queue = [j for j in (fresh.job_queue or []) if j.get("id") not in ids]
+    repo.save_settings(fresh)
+    done = []
+    for j in jobs:
+        cmd = j.get("command")
+        try:
+            if cmd == "generate":
+                make(repo, repo.get_settings(), secrets)
+            elif cmd == "publish":
+                publish(repo, repo.get_settings(), secrets, j["video_id"], force_private=j.get("private", True))
+            elif cmd == "stats":
+                refresh_stats(repo, secrets)
+            else:
+                raise ValueError(f"orden desconocida: {cmd}")
+            done.append(f"{cmd}: ok")
+        except Exception as e:
+            repo.log_error(f"job.{cmd}", str(e), j.get("video_id"))
+            done.append(f"{cmd}: error {e}")
+    return done

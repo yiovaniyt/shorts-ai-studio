@@ -62,6 +62,7 @@ export const GET = handle(async (req) => {
     errors: errors || [],
     youtube: yt ? { connected: !!yt.refresh_token, status: yt.status || "ok", channel_title: yt.channel_title || null, connected_at: yt.connected_at || null } : { connected: false },
     totals: { published: published.length, ...totals },
-    configured: { github: !!(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO), google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) },
+    queued_jobs: (settings.job_queue || []).length,
+    configured: { github: true, instant: !!(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO), google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) },
   });
 });

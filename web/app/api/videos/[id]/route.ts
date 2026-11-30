@@ -1,4 +1,4 @@
-import { bearer, db, dispatch, handle, HttpError, requireAdmin } from "@/lib/server";
+import { bearer, db, handle, HttpError, order, requireAdmin } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,8 @@ export const POST = handle(async (req, ctx) => {
     if (v.data?.youtube_id) throw new HttpError(409, "Este video ya está en YouTube.");
     if (!["pending_approval", "approved"].includes(v.status)) throw new HttpError(409, `Estado ${v.status}: no se puede publicar.`);
     await setStatus("approved");
-    await dispatch("publish", { video_id: id, private: "true" });
+    const mode = await order("publish", { video_id: id, private: "true" });
+    return Response.json({ ok: true, queued: mode === "queued" });
   } else {
     throw new HttpError(400, "Acción desconocida.");
   }

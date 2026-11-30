@@ -99,8 +99,8 @@ export default function Panel() {
     if (action === "publish_private_test" && !confirm("Se subirá a tu canal como PRIVADO (solo tú lo ves). ¿Continuar?")) return;
     setBusy(id + action);
     try {
-      await api(`/api/videos/${id}`, { method: "POST", body: JSON.stringify({ action }) });
-      say(action === "approve" ? "Aprobado: se publicará en su horario." : action === "reject" ? "Rechazado." : "Subida privada enviada. Revisa en unos minutos.");
+      const d = await api(`/api/videos/${id}`, { method: "POST", body: JSON.stringify({ action }) });
+      say(action === "approve" ? "Aprobado: se publicará en su horario." : action === "reject" ? "Rechazado." : d.queued ? "Subida privada en cola: se hará en la próxima hora." : "Subida privada enviada. Revisa en unos minutos.");
       await load();
     } catch (e: any) { say(e.message, false); }
     setBusy("");
@@ -190,7 +190,7 @@ export default function Panel() {
             <button className="btn red block" disabled={!!busy || !st.configured.github} onClick={() => run("generate")}>
               {busy === "generate" ? "Enviando…" : "＋ Crear nuevo video"}
             </button>
-            {!st.configured.github && <div className="warn">Falta GITHUB_TOKEN / GITHUB_REPO en Vercel para lanzar trabajos.</div>}
+            {st.queued_jobs > 0 && <div className="warn">{st.queued_jobs} orden(es) en cola: la nube las ejecuta en su próxima corrida (cada hora).</div>}
             {!st.youtube.connected && <div className="warn">YouTube no está conectado. Ve a la pestaña Más → Conectar YouTube.</div>}
 
             <h2>Cola de publicaciones</h2>
