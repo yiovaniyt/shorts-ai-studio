@@ -1,0 +1,118 @@
+name: Studio
+
+# Runs the Shorts AI Studio engine in the cloud.
+# - Every 30 minutes: `tick` (prepares videos for upcoming slots and publishes approved ones).
+#   Slots are computed in America/Chicago inside the code, so daylight-saving time is handled there.
+# - Once a day: refresh YouTube stats.
+# - Manually (GitHub app/website or the dashboard): demo, generate, publish, stats, init-settings.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # every 30 min (UTC). Off-the-hour minutes avoid GitHub's busiest times.
+    - cron: "23 11 * * *"    # daily stats refresh
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Qué ejecutar"
+        type: choice
+        options: [demo, generate, tick, publish, stats, init-settings]
+        default: demo
+      video_id:
+        description: "ID del video (solo para publish)"
+        type: string
+        required: false
+      private:
+        description: "Publicar como privado (recomendado para pruebas)"
+        type: boolean
+        default: true
+      language:
+        description: "Idioma del demo"
+        type: choice
+        options: [es, en]
+        default: es
+
+# Never run two engine jobs at once: together with the UNIQUE slot key this prevents duplicates.
+concurrency:
+  group: studio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STUDIO_WORKDIR: ${{ github.workspace }}/work
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+    steps:
+      - name: Decide command
+        id: cmd
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "23 11 * * *" ]; then echo "name=stats" >> "$GITHUB_OUTPUT"; else echo "name=tick" >> "$GITHUB_OUTPUT"; fi
+          else
+            echo "name=${{ inputs.command }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip scheduled runs until Supabase is configured
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -z "$SUPABASE_URL" ]; then
+            echo "Supabase no está configurado todavía: ejecución programada omitida."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install FFmpeg
+        if: steps.gate.outputs.skip != 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+
+      - name: Install Python dependencies
+        if: steps.gate.outputs.skip != 'true'
+        run: pip install -r requirements.txt
+
+      - name: Cache free voice model (Kokoro)
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: work/models
+          key: kokoro-v1.0-int8
+
+      - name: Run studio ${{ steps.cmd.outputs.name }}
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          case "${{ steps.cmd.outputs.name }}" in
+            demo)     python -m studio demo --out demo.mp4 --lang "${{ inputs.language || 'es' }}" ;;
+            publish)  python -m studio publish "${{ inputs.video_id }}" ${{ inputs.private && '--private' || '' }} ;;
+            *)        python -m studio "${{ steps.cmd.outputs.name }}" ;;
+          esac
+
+      - name: Upload video (demo or videos made without Supabase)
+        if: steps.gate.outputs.skip != 'true' && (steps.cmd.outputs.name == 'demo' || steps.cmd.outputs.name == 'generate')
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: |
+            demo.mp4
+            work/storage/**/final.mp4
+          if-no-files-found: ignore
+          retention-days: 14

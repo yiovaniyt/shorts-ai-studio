@@ -13,8 +13,14 @@ Sistema en la nube para crear, editar y publicar YouTube Shorts con IA, controla
 - Control de gasto diario y registro de errores.
 - 19 pruebas automáticas (`pytest`).
 
+## GitHub Actions
+- **CI**: corre las pruebas en cada cambio.
+- **Studio**: motor en la nube. Cada 30 min (`tick`), estadísticas diarias, y ejecución manual:
+  GitHub → Actions → Studio → Run workflow → elige `demo`, `generate`, `publish`, `stats`.
+  Las ejecuciones programadas se omiten hasta que Supabase esté configurado.
+
 ## Pendiente
-- Workflows de GitHub Actions, panel web (Vercel), esquema Supabase y guía de configuración desde iPhone.
+- Panel web (Vercel), esquema Supabase y guía de configuración desde iPhone.
 - Conexión del canal de YouTube (requiere autorización del dueño).
 
 ## Uso local
