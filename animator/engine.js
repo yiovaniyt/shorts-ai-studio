@@ -212,7 +212,7 @@ function trees(g, n, colorA, colorB, spread = 40, near = -4) {
     t.scale.setScalar(.8 + rng() * .7); t.rotation.y = rng() * 3; g.add(at(t, x, 0, z)); }
 }
 function clouds(g, n = 8) { const arr = []; for (let i = 0; i < n; i++) { const c = new THREE.Group(); const k = 2 + Math.floor(rng() * 3); for (let j = 0; j < k; j++) c.add(at(box(3 + rng() * 3, 1.4 + rng(), 2.4, mat('#ffffff', { roughness: 1, emissive: '#ffffff', emissiveIntensity: .25 }), .6), j * 2.2 - k, rng() * .6, rng() * .8));
-  c.userData = { x: (rng() - .5) * 120, y: 22 + rng() * 14, z: -50 - rng() * 40, s: .4 + rng() * .6 }; g.add(c); arr.push(c); } return arr; }
+  c.userData = { x: (rng() - .5) * 120, y: 22 + rng() * 14, z: -50 - rng() * 40, s: .4 + rng() * .6 }; c.position.set(c.userData.x, c.userData.y, c.userData.z); g.add(c); arr.push(c); } return arr; }
 function skyDome(g, top, bottom) { const t = tex(16, 256, (c) => { const gr = c.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, top); gr.addColorStop(.62, bottom); gr.addColorStop(1, bottom); c.fillStyle = gr; c.fillRect(0, 0, 16, 256); });
   const m = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); g.add(m); return m; }
 // Block-world decoration kit: flowers, bushes, rocks, fences, lamps, signs (kept away from the action area)
@@ -299,8 +299,8 @@ defSet('city', { sky: '#7ec8ff', fog: ['#d6f0ff', 30, 120], hemi: '#ffffff', gro
   g.add(at(box(.6, 1.1, .5, '#2b5ba8', .1), 2.4, .55, -1.8)); return { prop: [1.6, .25, -1.6], dome, cl }; });
 
 const SET_ALIASES = { lighthouse: 'coast', ocean: 'beach', space: 'moon' };
-const SETNAME = sets[SB.set] ? SB.set : (SET_ALIASES[SB.set] || 'forest');
-const SET = sets[SETNAME];
+const setKey = n => sets[n] ? n : (SET_ALIASES[n] || 'forest');
+let SETNAME = setKey(SB.set), SET = sets[SETNAME];
 
 // ---------- cast ----------
 const PAL = { skin: ['#f2c9a0', '#e0ac7e', '#c68a5e', '#8d5a3b', '#f6d5b8'], shirt: ['#ff8a1f', '#3b82f6', '#e11d48', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4'], pants: ['#27346b', '#1f2937', '#4b2e1a', '#334155', '#3f3f46'], hairC: ['#5a3418', '#1d1d1d', '#8a5a2b', '#d9a441', '#3b2414'] };
@@ -315,7 +315,7 @@ const friendLook = lookFor(SB.friend || { gender: rng() < .5 ? 'f' : 'm' });
 while (friendLook.shirt === hero.o.shirt) friendLook.shirt = pick(PAL.shirt);   // never dress them alike
 if (friendLook.hat && friendLook.hat === hero.o.hat) friendLook.hat = null;
 const friend = makeChar(friendLook);
-const stranger = makeChar({ skin: '#f2c9a0', shirt: '#2e2546', pants: '#1e1a30', hair: 'short', hairColor: '#222', scale: 1.25 }); stranger.setFace('hidden');
+const stranger = makeChar({ skin: '#f2c9a0', shirt: '#4a2f7a', stripe: '#ffd23f', pants: '#2e1d4d', hair: 'short', hairColor: '#e8e8e8', hat: 'beanie', hatColor: '#4a2f7a', mustache: true, scale: 1.2 }); stranger.setFace('hidden');
 const PROP = makeProp(SB.prop || 'compass'); scene.add(PROP.g);
 // flashlight in the hero's hand
 const flash = new THREE.Group(); flash.add(at(cyl(.07, .09, .4, '#333'), 0, 0, 0)); flash.children[0].rotation.x = Math.PI / 2;
@@ -373,9 +373,13 @@ function animateSet(T) {
 }
 
 // ---------- shots ----------
-const P = SET.prop;                       // where the object is found [x,y,z]
-const HERO_FIND = [P[0] - 1.1, P[2] - .7];  // hero stands behind the object (camera side sees face + object)
-const FIND_YAW = Math.atan2(P[0] - HERO_FIND[0], P[2] - HERO_FIND[1]);
+let P, HERO_FIND, FIND_YAW;
+function useSet(name) {   // series can travel: each shot may use a different set
+  SETNAME = setKey(name); SET = sets[SETNAME];
+  for (const k in sets) sets[k].g.visible = k === SETNAME;
+  P = SET.prop; HERO_FIND = [P[0] - 1.1, P[2] - .7]; FIND_YAW = Math.atan2(P[0] - HERO_FIND[0], P[2] - HERO_FIND[1]);
+}
+useSet(SB.set);
 const propRest = () => { PROP.g.visible = true; PROP.g.position.set(P[0], P[1], P[2]); PROP.g.rotation.set(0, 0, 0); };
 function propGlow(t, k = 1) { glow.color.set('#ffd27a'); glow.intensity = (5 + Math.sin(t * 6) * 1.5) * k; glow.position.set(PROP.g.position.x, PROP.g.position.y + .6, PROP.g.position.z + .4); }
 function propAnim(t) { if (PROP.parts.spin) PROP.parts.spin.rotation.y = -t * 3; if (PROP.parts.needle) PROP.parts.needle.rotation.y = Math.sin(t * 5) * 1.2 + t * 2; }
@@ -385,7 +389,7 @@ function releaseProp() { if (PROP.g.parent !== scene) scene.add(PROP.g); }
 // dust puffs when running
 const dust = []; const dustM = new THREE.MeshStandardMaterial({ color: '#d8c9a8', transparent: true, roughness: 1 });
 for (let i = 0; i < 10; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), dustM.clone()); d.visible = false; scene.add(d); dust.push(d); }
-function doDust(t, ch) { dust.forEach((d, i) => { const ph = ((t * 3 + i / dust.length) % 1); d.visible = true; d.position.set(ch.root.position.x + Math.sin(i * 2.3) * .4, .15 + ph * .5, ch.root.position.z - .4 - ph * 1.2); d.scale.setScalar(.4 + ph * 1.4); d.material.opacity = (1 - ph) * .7; }); }
+function doDust(t, ch) { dust.forEach((d, i) => { const ph = ((t * 3 + i / dust.length) % 1); d.visible = true; d.position.set(ch.root.position.x + Math.sin(i * 2.3) * .4, .15 + ph * .5, ch.root.position.z - .4 - ph * 1.2); d.scale.setScalar(.3 + ph * .8); d.material.opacity = (1 - ph) * .55; }); }
 const CU = (ch, d0 = 3.2, yaw = 0, h = 0, fov = 38, t = 0) => { const d = d0 + 1.5; // close-up of a character's face
   const hp = new THREE.Vector3(); ch.head.getWorldPosition(hp); const a = (ch.root.rotation.y) + yaw * Math.PI / 180;
   cam([hp.x + Math.sin(a) * d, hp.y + .55 + h, hp.z + Math.cos(a) * d], [hp.x, hp.y + .3, hp.z], fov, t); };
@@ -446,8 +450,8 @@ const SHOTS = {
     else if (v % 3 === 2) cam(V([wp.x + .2, wp.y + .3, wp.z + 1.8], [wp.x + .1, wp.y + .2, wp.z + 1.3], ease(t / d)), [wp.x, wp.y, wp.z], 38, t);
     else { const tg = [(wp.x) / 2, (wp.y + 2.6) / 2, (wp.z) / 2]; cam(V([tg[0] + .4, tg[1] + .5, 5.6], [tg[0] + .2, tg[1] + .4, 4.6], ease(t / d)), tg, 40, t); }
   },
-  twist(t, d, v, T) {
-    const kind = SB.twist || 'glow';
+  twist(t, d, v, T, sh) {
+    const kind = (sh && sh.fx) || SB.twist || 'glow';
     if (v % 2 === 1) { // reaction close-up with crash zoom
       applyLight(SET.light, .6); pose(hero, { x: 0, z: 0, yaw: 0, face: 'shock', aL: -2.6, aR: -2.6, aLz: -.4, aRz: .4, ...breathe(t), hs: 1 + .1 * back(t / .3) }); hero.lockLook = true; hero.st.lx = 0; hero.st.ly = 0;
       pose(friend, { x: -1.5, z: -.6, yaw: .5, face: 'scared', ...breathe(t) }); showEmote(hero, '!!', t); shake = t < .6 ? .8 : .1;
@@ -487,7 +491,79 @@ const SHOTS = {
   },
 };
 SHOTS.talkf = (t, d, v, T) => { SHOTS.talk(t, d, v + 1, T); if (v % 2 === 0) { friend.setFace('yell'); friend.armL.rotation.set(-1.6, 0, -.3); friend.armR.rotation.set(-1.6, 0, .3); showEmote(friend, '!', t); } };
-const TALKS = new Set(['intro', 'talk', 'inspect', 'flashlight', 'discover']);
+
+// ---------- series scenes: portal, hooded stranger, chase, flying power, robot pet, celebration ----------
+const portalFx = new THREE.Group(); scene.add(portalFx);
+{ const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .16, 16, 60), new THREE.MeshStandardMaterial({ color: '#b46cff', emissive: '#9b4dff', emissiveIntensity: 2 }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.MeshBasicMaterial({ map: tex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#c79bff'); g.addColorStop(1, '#4b1c9a'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 6; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(128, 128, 20 + i * 18, i, i + 3); c.stroke(); } }), transparent: true }));
+  portalFx.add(ring, disc); portalFx.userData = { ring, disc }; }
+const portalLight = new THREE.PointLight(0xb46cff, 0, 10, 1.5); portalFx.add(portalLight);
+function showPortal(t, pos, k = 1) { portalFx.visible = true; portalFx.position.set(...pos); portalFx.scale.setScalar(Math.max(.01, k)); portalFx.userData.disc.rotation.z = -t * 3; portalFx.userData.ring.rotation.z = t * 1.5; portalLight.intensity = 8 * k; }
+const confetti = new THREE.Group(); scene.add(confetti);
+for (let i = 0; i < 90; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, .02), new THREE.MeshBasicMaterial({ color: pick(['#ff4d6d', '#ffd23f', '#3bb0ff', '#7ad36a', '#b15cff', '#ffffff']) })); c.userData = { x: (rng() - .5) * 7, z: (rng() - .5) * 4, y: rng() * 6, s: .6 + rng(), r: rng() * 6 }; confetti.add(c); }
+function doConfetti(t) { confetti.visible = true; confetti.children.forEach(c => { const u = c.userData; c.position.set(u.x + Math.sin(t * 2 + u.r) * .3, 5.5 - ((u.y + t * u.s * 1.6) % 6), u.z); c.rotation.set(t * 4 + u.r, t * 3, u.r); }); }
+const aura = new THREE.PointLight(0x9fe8ff, 0, 8, 1.4); scene.add(aura);
+const revealed = () => (SB.episode || 1) >= 3;   // in part 3 the hooded figure turns out to be friendly
+
+Object.assign(SHOTS, {
+  portal(t, d, v, T) {
+    applyLight(SET.light, .15);
+    if (v === 0) {
+      const k = eOut(t / .5); showPortal(t, [0, 2.1, -2.2], k);
+      if (t > d * .45) { const tt = t - d * .45; doPoof(tt, new THREE.Vector3(0, 1.4, -1.2), 1.6);
+        pose(hero, { x: .7, z: -1 + Math.min(tt, .4) * 2, yaw: .2, face: 'shock', aL: -2.4, aR: -2.4, aLz: -.5, aRz: .5, y: Math.max(0, Math.sin(clamp(tt / .5) * Math.PI)) * .6 });
+        pose(friend, { x: -.8, z: -1.2 + Math.min(tt, .4) * 2, yaw: -.2, face: 'shock', aL: -2.4, aR: -2.4, y: Math.max(0, Math.sin(clamp((tt - .1) / .5) * Math.PI)) * .5 }); showEmote(hero, '!', tt); }
+      cam(V([.2, 2.6, 7.6], [.1, 2.5, 6.4], ease(t / d)), [0, 2.0, -1.5], 42, t);
+    } else {
+      pose(hero, { x: .6, z: .3, yaw: Math.sin(t * 1.5) * .8, face: 'curious', hp: -.15, ...breathe(t) }); pose(friend, { x: -.9, z: -.2, yaw: -Math.sin(t * 1.5 + 1) * .8, face: 'happy', ...breathe(t) });
+      orbit([0, 1.8, 0], 10, lerp(-35, 35, ease(t / d)), 3.8, 44, t);
+    }
+  },
+  meet(t, d, v, T) {
+    applyLight(SET.light, .55);
+    const friendly = revealed();
+    pose(stranger, { x: .2, z: -2.6, yaw: 0, face: friendly && (v > 0 || t > d * .5) ? 'happy' : 'hidden', aL: friendly ? -2.4 + Math.sin(t * 8) * .3 : -.3, aR: -.3, ...breathe(t) });
+    if (v === 0) {
+      if (t < .5) doPoof(t, new THREE.Vector3(.2, 1.6, -2.6), 1.8);
+      pose(hero, { x: 2.1, z: .2, yaw: -2.3, face: friendly ? 'curious' : 'shock', ...breathe(t) }); pose(friend, { x: -2.1, z: .4, yaw: 2.3, face: 'scared', ...breathe(t) });
+      showEmote(friend, friendly ? '?' : '!', t); shake = t < .4 && !friendly ? .5 : 0;
+      cam(V([.5, 3.0, 8.4], [.4, 2.9, 7.2], ease(t / d)), [.1, 2.3, -1.4], 44, t);
+    } else { if (friendly) showEmote(stranger, '♥', t); CU(stranger, 3.6, 0, .2, 38, t); }
+  },
+  chase(t, d, v, T) {
+    applyLight(SET.light, .35); const z = -4 + t * 3.2;
+    pose(hero, { x: .5, z, yaw: 0, face: 'determined', ...walk(t, 15, .95), lean: .25 }); pose(friend, { x: -.7, z: z - .8, yaw: 0, face: 'determined', ...walk(t + .2, 15, .95), lean: .25 });
+    doDust(t, hero); shake = .35;
+    if (v % 2 === 0) cam([.6, 2.4, z + 7], [0, 1.9, z - 2], 44, t); else cam([4.2, 1.1, z + 2.5], [0, 2.0, z], 40, t);
+  },
+  power(t, d, v, T) {
+    applyLight(SET.light, .45); holdProp(); propAnim(t * 2); propGlow(t, 1.4);
+    const up = Math.min(2.2, eOut(t / d) * 2.2) + Math.sin(t * 2.5) * .12;
+    pose(hero, { x: 0, z: 0, y: up, yaw: Math.sin(t * .8) * .4, face: v % 2 ? 'determined' : 'shock', aL: -2.8, aLz: -.4, aR: -1.6, lL: .3, lR: -.2, ...breathe(t) });
+    aura.position.set(0, up + 2, .4); aura.intensity = 10 + Math.sin(t * 8) * 3; doSparks(t, new THREE.Vector3(0, up + 1.8, 0));
+    pose(friend, { x: -1.6, z: .8, yaw: .6, face: 'shock', hp: -.4, aL: -2.6, aR: -2.6, ...breathe(t) });
+    if (v % 2 === 0) cam(V([.4, 1.2, 8], [.3, 1.4, 7], ease(t / d)), [0, up + 1.8, 0], 44, t); else CU(hero, 3.4, 0, -.3, 38, t);
+  },
+  pet(t, d, v, T) {
+    applyLight(SET.light, .2); releaseProp(); PROP.g.visible = true; PROP.g.scale.setScalar(2.4);
+    const hop = Math.abs(Math.sin(t * 6)) * .5; PROP.g.position.set(.9 + Math.sin(t * 1.2) * .5, hop, .8); PROP.g.rotation.set(0, -.4 + Math.sin(t * 2) * .5, 0);
+    pose(hero, { x: -.5, z: 0, yaw: .5, face: 'happy', lean: .15, aR: -.9, ...breathe(t), look: [.5, .6] }); hero.lockLook = true;
+    pose(friend, { x: -1.9, z: -.5, yaw: .6, face: 'grin', ...breathe(t) }); propGlow(t, .6);
+    if (v % 2 === 0) cam(V([.6, 2.4, 6.2], [.5, 2.2, 5.4], ease(t / d)), [.3, 1.2, .3], 40, t);
+    else cam([1.8, 1.9, 5.0], [1.0, 1.0, .8], 38, t);
+  },
+  celebrate(t, d, v, T) {
+    applyLight(SET.light, 0); doConfetti(t);
+    const j = Math.max(0, Math.sin(t * 6)) * .8, j2 = Math.max(0, Math.sin(t * 6 + 1.5)) * .8;
+    pose(hero, { x: .7, z: 0, y: j, yaw: -.2, face: 'grin', aL: -2.9, aR: -2.9, aLz: -.5, aRz: .5, lL: j * .4, lR: -j * .4 });
+    pose(friend, { x: -.8, z: -.2, y: j2, yaw: .2, face: 'happy', aL: -2.9, aR: -2.9, aLz: -.5, aRz: .5 });
+    if (revealed()) pose(stranger, { x: 0, z: -2.2, yaw: 0, face: 'happy', aL: -2.6 + Math.sin(t * 7) * .4, aR: -2.6 - Math.sin(t * 7) * .4 });
+    showEmote(hero, '♥', t);
+    if (v % 2 === 0) orbit([0, 2, 0], 8.5, lerp(-15, 15, ease(t / d)), 3, 42, t); else CU(hero, 3.4, -10, 0, 38, t);
+  },
+});
+
+const TALKS = new Set(['intro', 'talk', 'inspect', 'flashlight', 'discover', 'portal', 'power', 'pet', 'chase']);
 
 // ---------- cards (HTML overlay: PARTE 2 etc.) ----------
 const card = document.createElement('div');
@@ -497,23 +573,22 @@ function cards(T) {
   const c = (SB.cards || []).find(c => T >= c.t0 && T < c.t1);
   if (!c) { card.style.opacity = 0; return; }
   card.innerHTML = `${c.text}${c.sub ? `<div style="font-size:76px;color:#fff;-webkit-text-stroke:12px #111;margin-top:24px">${c.sub}</div>` : ''}`;
-  const k = clamp((T - c.t0) / .25); card.style.opacity = 1; card.style.transform = `scale(${lerp(.4, 1, back(k))})`;
+  const k = clamp((T - c.t0) / .25); card.style.opacity = c.small ? 1 - clamp((T - c.t1 + .3) / .3) : 1; card.style.top = c.small ? '180px' : '560px'; card.style.fontSize = c.small ? '110px' : '190px'; card.style.transform = `scale(${lerp(.4, 1, back(k))})`;
 }
 
 // ---------- frame ----------
-for (const k in sets) sets[k].g.visible = k === SETNAME;
 window.DURATION = SB.duration; window.FPS = SB.fps || 30;
 window.renderAt = T => {
   for (const c of [hero, friend, stranger]) { c.root.visible = false; c.emote.visible = false; c.st.sweat = false; c.lockLook = false; }
   poof.visible = false; sparks.visible = false; eyes.visible = false; note.visible = false; num.visible = false; dust.forEach(d => d.visible = false);
   prints.forEach(p => p.material.opacity = 0); flash.visible = false; beamLight.intensity = 0; beamCone.visible = false; glow.intensity = 0; shake = 0;
-  releaseProp(); PROP.g.visible = false; hero.setFace('neutral'); friend.setFace('neutral');
+  releaseProp(); PROP.g.visible = false; PROP.g.scale.setScalar(1); hero.setFace('neutral'); friend.setFace('neutral'); stranger.setFace('hidden');
   const shots = SB.shots; let i = 0; while (i + 1 < shots.length && T >= shots[i + 1].t0) i++;
   const s = shots[i], d = (shots[i + 1]?.t0 ?? SB.duration) - s.t0;
-  animateSet(T);
-  scene.updateMatrixWorld(true);
-  (SHOTS[s.action] || SHOTS.talk)(T - s.t0, d, s.v || 0, T);
+  useSet(s.set || SB.set); animateSet(T); scene.updateMatrixWorld(true); confetti.visible = false; portalFx.visible = false; aura.intensity = 0;
+  (SHOTS[s.action] || SHOTS.talk)(T - s.t0, d, s.v || 0, T, s);
   life(hero, T, TALKS.has(s.action) && hero.st.expr !== 'shock', 0); life(friend, T, s.action === 'talkf', 7);
+  if (stranger.root.visible) life(stranger, T, s.action === 'meet' && (s.v || 0) > 0 && stranger.st.expr !== 'hidden', 3);
   if (T - s.t0 < .35 && i > 0 && s.poof) doPoof(T - s.t0, new THREE.Vector3(hero.root.position.x, 1.4, hero.root.position.z));
   cards(T);
   renderer.render(scene, camera);

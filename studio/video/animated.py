@@ -22,27 +22,36 @@ def available() -> bool:
 def build_storyboard(script: Script, durations: list[float], seed: int, words=None) -> dict:
     """Fast cutting like popular Shorts: each scene is split into ~1.4 s shots that cycle camera variants."""
     import random
+    a = script.anim or {}
+    seed = a.get("seed", seed)            # series keep the same seed → same characters in every part
     rnd = random.Random(seed)
     shots, t = [], 0.0
     for i, (sc, d) in enumerate(zip(script.scenes, durations)):
-        action = sc.anim or ("hook" if i == 0 else "talk")
-        cap = {"hook": 2, "twist": 2, "cliff": 1, "run": 2}.get(action, 4)
+        action, _, fx = (sc.anim or ("hook" if i == 0 else "talk")).partition(":")
+        cap = {"hook": 2, "twist": 2, "cliff": 1, "run": 2, "portal": 2, "meet": 2}.get(action, 4)
         n = max(1, min(cap, round(d / 1.4)))
         for k in range(n):
-            shots.append({"t0": round(t + d * k / n, 3), "action": action, "v": k})
+            sh = {"t0": round(t + d * k / n, 3), "action": action, "v": k, "set": sc.place or a.get("set", "forest")}
+            if fx:
+                sh["fx"] = fx
+            shots.append(sh)
         t += d
     total = round(t, 3)
-    lang = script.language
-    a = script.anim or {}
-    hero = a.get("hero", {"gender": "m"})
-    cards = [{"t0": round(total - END_CARD + 0.2, 3), "t1": total + 1,
-              "text": "PARTE 2" if lang == "es" else "PART 2",
-              "sub": "¿QUÉ PASARÁ?" if lang == "es" else "WHAT HAPPENS NEXT?"}]
+    es = script.language == "es"
+    ep, parts = a.get("episode"), a.get("parts")
+    if ep and parts and ep >= parts:
+        card = {"text": "FIN" if es else "THE END", "sub": "¡SUSCRÍBETE!" if es else "SUBSCRIBE!"}
+    else:
+        nxt = (ep or 1) + 1
+        card = {"text": f"PARTE {nxt}" if es else f"PART {nxt}", "sub": "¿QUÉ PASARÁ?" if es else "WHAT HAPPENS NEXT?"}
+    cards = [{"t0": round(total - END_CARD + 0.2, 3), "t1": total + 1, **card}]
+    if ep:
+        cards.insert(0, {"t0": 0, "t1": 1.3, "text": f"PARTE {ep}" if es else f"PART {ep}", "sub": "", "small": True})
     return {"fps": FPS, "duration": total, "seed": seed, "set": a.get("set", "forest"), "prop": a.get("prop", "compass"),
-            "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": hero,
+            "twist": a.get("twist", "glow"), "note_text": a.get("note_text"), "hero": a.get("hero", {"gender": "m"}),
             "friend": a.get("friend") or {"gender": rnd.choice("fm")},
             "words": [[round(w.start, 3), round(w.end, 3)] for w in (words or [])],
-            "shots": shots, "cards": cards}
+            "shots": shots, "cards": cards, "episode": ep, "parts": parts}
 
 
 def sound_events(sb: dict) -> list[dict]:
@@ -83,6 +92,18 @@ def sound_events(sb: dict) -> list[dict]:
                 ev += [{"t": t0 + stop, "kind": "hit", "gain": 1.2}, {"t": t0 + stop, "kind": "pop"}]
         elif a == "cliff":
             ev.append({"t": t0, "kind": "riser", "gain": .7})
+        elif a == "portal":
+            ev += [{"t": t0, "kind": "riser", "gain": .6}, {"t": t0 + d * .45, "kind": "whoosh", "gain": 1.3}, {"t": t0 + d * .5, "kind": "sparkle"}] if v == 0 else []
+        elif a == "meet":
+            ev += [{"t": t0, "kind": "hit", "gain": 1.1}, {"t": t0 + .1, "kind": "riser", "gain": .5}] if v == 0 else [{"t": t0, "kind": "pop"}]
+        elif a == "chase":
+            ev += [{"t": t0 + k * .17, "kind": "step", "gain": .7} for k in range(int(d / .17))]
+        elif a == "power":
+            ev += [{"t": t0, "kind": "riser", "gain": .6}, {"t": t0 + .3, "kind": "sparkle", "gain": 1.1}] if v % 2 == 0 else []
+        elif a == "celebrate":
+            ev += [{"t": t0, "kind": "sparkle", "gain": 1.2}, {"t": t0 + .1, "kind": "pop"}, {"t": t0 + .5, "kind": "pop"}]
+        elif a == "pet":
+            ev += [{"t": t0 + .1, "kind": "pop", "gain": .8}, {"t": t0 + .6, "kind": "click", "gain": .8}]
     for c in sb.get("cards", []):
         ev += [{"t": c["t0"], "kind": "boom", "gain": 1.0}, {"t": c["t0"], "kind": "sting", "gain": 1.0}]
     return ev

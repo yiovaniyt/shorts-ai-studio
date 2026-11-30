@@ -104,3 +104,19 @@ def test_create_and_upload_now_job():
 
     tick(r, make=fake_make, publish=fake_pub)
     assert uploaded == [("approved", True)]   # private while public publishing is off
+
+
+def test_series_three_parts_then_new_story():
+    from studio.pipeline import series_script
+    r = LocalRepo(":memory:")
+    s = r.get_settings()
+    seen = []
+    for i in range(6):
+        sc, info = series_script(r, s)
+        v = r.create_video(status="published", topic=sc.topic, title=sc.title)
+        r.update_video(v["id"], series=info, youtube_url=f"https://youtube.com/shorts/x{i}")
+        seen.append((info["key"], info["episode"], sc))
+    assert [e for _, e, _ in seen] == [1, 2, 3, 1, 2, 3]
+    assert seen[0][0] == seen[1][0] == seen[2][0] and seen[3][0] != seen[0][0]   # same story for 3 parts, then a new one
+    assert "Parte 1: https://youtube.com/shorts/x0" in seen[2][2].description      # part 3 links to earlier parts
+    assert seen[2][2].scenes[-1].anim == "cliff" and "Parte" in seen[0][2].scenes[-1].narration

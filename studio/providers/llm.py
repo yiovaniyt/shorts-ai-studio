@@ -14,7 +14,8 @@ class Scene:
     narration: str
     visual_query: str          # English search query for stock footage / image prompt
     mood: str = "mystery"
-    anim: str | None = None    # 3D action: hook|intro|flashlight|discover|inspect|twist|run|talk|cliff
+    anim: str | None = None    # 3D action (optionally "action:fx"), e.g. hook|intro|discover|twist:lights|portal|meet|cliff
+    place: str | None = None   # 3D set for this scene (series can travel between places)
 
 
 @dataclass

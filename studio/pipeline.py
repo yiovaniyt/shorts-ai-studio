@@ -42,6 +42,34 @@ def write_script(writer: ScriptProvider, settings: ChannelSettings, repo: Repo, 
     raise RuntimeError("No se pudo generar un tema que no se repita (3 intentos).")
 
 
+def next_series(repo: Repo, settings: ChannelSettings):
+    """Continue the latest unfinished series (same characters), or None to start a new one."""
+    for v in repo.list_videos(limit=40):
+        sr = v.get("series")
+        if not sr or v.get("status") == "failed":
+            continue
+        if sr.get("episode", 3) < 3 and sr.get("lang") == settings.language:
+            return sr, sr["episode"] + 1
+        return None, 1
+    return None, 1
+
+
+def series_script(repo: Repo, settings: ChannelSettings):
+    from .providers import series as series_mod
+    spec, n = next_series(repo, settings)
+    if spec is None:
+        keys = [v["series"]["key"] for v in repo.list_videos(limit=200) if v.get("series")]
+        spec = series_mod.new_series(settings.language, keys)
+    script = series_mod.episode(spec, n)
+    prev = sorted((v for v in repo.list_videos(limit=60) if (v.get("series") or {}).get("key") == spec["key"]
+                   and v.get("youtube_url") and v["series"]["episode"] < n), key=lambda v: v["series"]["episode"])
+    if prev:
+        word = "Parte" if settings.language == "es" else "Part"
+        links = "\n".join(f"{word} {v['series']['episode']}: {v['youtube_url']}" for v in prev)
+        script.description = script.description.replace("\n\n#", f"\n\n{links}\n\n#", 1)
+    return script, {k: v for k, v in spec.items() if k != "episode"} | {"episode": n}
+
+
 def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = None, slot_key: str | None = None,
                providers=None, keep_work: bool = False) -> dict:
     secrets = secrets or Secrets()
@@ -52,8 +80,12 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
     work = WORK / "jobs" / vid
     work.mkdir(parents=True, exist_ok=True)
     try:
-        script = write_script(writer, settings, repo, secrets)
-        repo.update_video(vid, topic=script.topic, title=script.title, script=script.to_dict())
+        series_info = None
+        if writer.name in ("storyforge", "seriesforge"):
+            script, series_info = series_script(repo, settings)   # free writer: 3-part series
+        else:
+            script = write_script(writer, settings, repo, secrets)
+        repo.update_video(vid, topic=script.topic, title=script.title, script=script.to_dict(), series=series_info)
         speech = voice.speak(script.narration, settings.language, settings.voice_id, work)
         counts = [len(s.narration.split()) for s in script.scenes]
         mood = script.scenes[0].mood if script.scenes else "mystery"
