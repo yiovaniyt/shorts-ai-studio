@@ -48,7 +48,8 @@ def next_series(repo: Repo, settings: ChannelSettings):
         sr = v.get("series")
         if not sr or v.get("status") == "failed":
             continue
-        if sr.get("episode", 3) < 3 and sr.get("lang") == settings.language:
+        same_style = (sr.get("kind") == "lesson") == (settings.story_style == "lessons" and settings.language == "es")
+        if sr.get("episode", 3) < 3 and sr.get("lang") == settings.language and same_style:
             return sr, sr["episode"] + 1
         return None, 1
     return None, 1
