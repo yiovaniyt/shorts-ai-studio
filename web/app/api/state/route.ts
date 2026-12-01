@@ -17,6 +17,7 @@ export const GET = handle(async (req) => {
       language: r.language, duration: d.duration, youtube_url: d.youtube_url, youtube_id: d.youtube_id,
       privacy: d.privacy, publish_at: d.publish_at, stats: d.stats || null, error: d.error || null,
       providers: d.providers || null, description: d.script?.description || "",
+      tiktok_status: d.tiktok_status || null, tiktok_privacy: d.tiktok_privacy || null, tiktok_error: d.tiktok_error || d.tiktok_fail_reason || null,
     };
     const want = ["pending_approval", "approved", "published", "uploading"].includes(r.status);
     if (want && d.file) {
@@ -47,6 +48,8 @@ export const GET = handle(async (req) => {
   const { data: errors } = await sb.from("errors").select("*").order("created_at", { ascending: false }).limit(40);
   const { data: tok } = await sb.from("oauth_tokens").select("data,updated_at").eq("provider", "youtube").maybeSingle();
   const yt = tok?.data || null;
+  const { data: ttok } = await sb.from("oauth_tokens").select("data").eq("provider", "tiktok").maybeSingle();
+  const tt = ttok?.data || null;
 
   const published = videos.filter((v) => v.status === "published");
   const totals = published.reduce((a, v) => ({
@@ -62,7 +65,8 @@ export const GET = handle(async (req) => {
     errors: errors || [],
     youtube: yt ? { connected: !!yt.refresh_token, status: yt.status || "ok", channel_title: yt.channel_title || null, connected_at: yt.connected_at || null } : { connected: false },
     totals: { published: published.length, ...totals },
+    tiktok: tt ? { connected: !!tt.refresh_token, status: tt.status || "ok", display_name: tt.display_name || null } : { connected: false },
     queued_jobs: (settings.job_queue || []).length,
-    configured: { github: true, instant: !!(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO), google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) },
+    configured: { github: true, instant: !!(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO), google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET), tiktok: !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET) },
   });
 });

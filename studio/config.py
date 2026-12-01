@@ -26,6 +26,8 @@ class Secrets:
     google_client_id: str | None = field(default_factory=lambda: env("GOOGLE_CLIENT_ID"))
     google_client_secret: str | None = field(default_factory=lambda: env("GOOGLE_CLIENT_SECRET"))
     youtube_api_key: str | None = field(default_factory=lambda: env("YOUTUBE_API_KEY"))
+    tiktok_client_key: str | None = field(default_factory=lambda: env("TIKTOK_CLIENT_KEY"))
+    tiktok_client_secret: str | None = field(default_factory=lambda: env("TIKTOK_CLIENT_SECRET"))
 
 
 @dataclass
@@ -45,6 +47,9 @@ class ChannelSettings:
     synthetic_media: bool = True    # declare altered/synthetic content to YouTube
     made_for_kids: bool = False
     llm_model: str = "claude-opus-5-5"
+    tiktok_enabled: bool = False    # also post every video to TikTok
+    tiktok_mode: str = "direct"     # "direct" (publish) | "draft" (send to the TikTok inbox, you tap Publish)
+    tiktok_privacy: str = "SELF_ONLY"   # SELF_ONLY until TikTok audits the app; then PUBLIC_TO_EVERYONE
     story_style: str = "lessons"    # "lessons" (stories with a moral) | "adventure" (mystery series)
     visual_style: str = "3d"        # "3d" animated characters | "stock" real clips | "mix" (3D for stories)
     prepare_hours_ahead: float = 3.0

@@ -85,7 +85,32 @@ def tick(repo: Repo, secrets: Secrets | None = None, now: dt.datetime | None = N
         except Exception as e:
             repo.log_error("tick.publish", str(e), v["id"])
             report["skipped"].append(f"publish {v['id']}: {e}")
+    report["tiktok"] = tiktok_pass(repo, secrets, now)
     return report
+
+
+def tiktok_pass(repo: Repo, secrets: Secrets, now: dt.datetime, post=None) -> list[str]:
+    """Post to TikTok every video already published on YouTube whose slot time has arrived (once each)."""
+    from .publisher import publish_tiktok
+
+    settings = repo.get_settings()
+    if not settings.tiktok_enabled or not repo.get_oauth("tiktok"):
+        return []
+    post = post or publish_tiktok
+    done = []
+    for v in repo.list_videos(status="published", limit=15):
+        if v.get("tiktok_publish_id") or v.get("tiktok_status") in ("uploading", "failed"):
+            continue
+        if v.get("slot_key"):
+            when = dt.datetime.strptime(v["slot_key"], "%Y-%m-%dT%H:%M").replace(tzinfo=ZoneInfo(settings.timezone))
+            if when > now.astimezone(ZoneInfo(settings.timezone)) + dt.timedelta(minutes=5):
+                continue   # same time as YouTube
+        try:
+            post(repo, settings, secrets, v["id"])
+            done.append(v["id"])
+        except Exception as e:
+            repo.log_error("tiktok", str(e), v["id"])
+    return done
 
 
 def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
@@ -123,11 +148,17 @@ def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
 
 
 def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None) -> dict:
-    """'Create and upload now': approve the fresh video and upload it right away.
+    """'Create and upload now': approve the fresh video and upload it right away (YouTube, then TikTok if enabled).
     Private unless public publishing has been enabled in the dashboard."""
-    from .publisher import publish_video
+    from .publisher import publish_tiktok, publish_video
 
     publish = publish or publish_video
     repo.update_video(video_id, status="approved")
     s = repo.get_settings()
-    return publish(repo, s, secrets, video_id, force_private=not s.public_publishing_enabled)
+    v = publish(repo, s, secrets, video_id, force_private=not s.public_publishing_enabled)
+    if s.tiktok_enabled and repo.get_oauth("tiktok"):
+        try:
+            v = publish_tiktok(repo, s, secrets, video_id)
+        except Exception as e:
+            repo.log_error("tiktok", str(e), video_id)
+    return v

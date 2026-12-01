@@ -71,3 +71,36 @@ def refresh_stats(repo: Repo, secrets: Secrets) -> int:
         if v["youtube_id"] in stats:
             repo.update_video(v["id"], stats=stats[v["youtube_id"]], stats_at=dt.datetime.now(dt.timezone.utc).isoformat())
     return len(stats)
+
+
+def publish_tiktok(repo: Repo, settings: ChannelSettings, secrets: Secrets, video_id: str) -> dict:
+    """Post an already-rendered video to TikTok (once). Independent from YouTube: a TikTok failure never blocks YouTube."""
+    from .tiktok.client import TikTok, caption
+
+    v = repo.get_video(video_id)
+    if not v or v.get("tiktok_publish_id"):
+        return v
+    if not (secrets.tiktok_client_key and secrets.tiktok_client_secret):
+        raise RuntimeError("Faltan TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET en GitHub Secrets.")
+    local = Path(v.get("local_path") or "")
+    if not local.exists():
+        local = WORK / "dl" / f"{video_id}.mp4"
+        local.parent.mkdir(parents=True, exist_ok=True)
+        repo.download_file(v["file"], local)
+    script = v.get("script") or {}
+    text = caption(v.get("title") or "", script.get("hashtags") or [])
+    tt = TikTok(repo, secrets.tiktok_client_key, secrets.tiktok_client_secret)
+    repo.update_video(video_id, tiktok_status="uploading")
+    try:
+        res = tt.upload(local, text, mode=settings.tiktok_mode, privacy=settings.tiktok_privacy, ai_generated=settings.synthetic_media)
+    except Exception as e:
+        repo.update_video(video_id, tiktok_status="failed", tiktok_error=str(e)[:500])
+        raise
+    repo.update_video(video_id, tiktok_publish_id=res["publish_id"], tiktok_status="sent", tiktok_mode=res["mode"],
+                      tiktok_privacy=res["privacy"], tiktok_at=dt.datetime.now(dt.timezone.utc).isoformat())
+    try:
+        st = tt.wait(res["publish_id"], timeout_s=240)
+        repo.update_video(video_id, tiktok_status=st.get("status", "PROCESSING"), tiktok_fail_reason=st.get("fail_reason"))
+    except Exception:
+        pass
+    return repo.get_video(video_id)

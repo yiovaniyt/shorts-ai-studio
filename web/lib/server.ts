@@ -18,6 +18,9 @@ export const DEFAULT_SETTINGS = {
   llm_model: "claude-opus-5-5",
   visual_style: "3d",
   story_style: "lessons",
+  tiktok_enabled: false,
+  tiktok_mode: "direct",
+  tiktok_privacy: "SELF_ONLY",
   prepare_hours_ahead: 3.0,
   job_queue: [] as any[],
 };

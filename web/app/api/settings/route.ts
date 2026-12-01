@@ -11,7 +11,15 @@ export const POST = handle(async (req) => {
   const next: any = { ...cur };
 
   const bool = (k: string) => { if (k in body) next[k] = !!body[k]; };
-  ["automation_enabled", "public_publishing_enabled", "require_approval", "synthetic_media", "made_for_kids"].forEach(bool);
+  ["automation_enabled", "public_publishing_enabled", "require_approval", "synthetic_media", "made_for_kids", "tiktok_enabled"].forEach(bool);
+  if ("tiktok_mode" in body) {
+    if (!["direct", "draft"].includes(body.tiktok_mode)) throw new HttpError(400, "Modo de TikTok inválido.");
+    next.tiktok_mode = body.tiktok_mode;
+  }
+  if ("tiktok_privacy" in body) {
+    if (!["SELF_ONLY", "PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR"].includes(body.tiktok_privacy)) throw new HttpError(400, "Privacidad de TikTok inválida.");
+    next.tiktok_privacy = body.tiktok_privacy;
+  }
 
   if ("theme" in body) next.theme = String(body.theme).slice(0, 500).trim() || cur.theme;
   if ("language" in body) {

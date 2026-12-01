@@ -61,6 +61,11 @@ export default function Panel() {
       if (!(await token())) { window.location.href = "/login"; return; }
       await load();
       const q = new URLSearchParams(window.location.search);
+      const tt = q.get("tt");
+      if (tt) {
+        const m: Record<string, string> = { ok: "TikTok conectado ✅", denied: "Cancelaste la autorización de TikTok.", badstate: "La autorización expiró, intenta de nuevo.", error: "TikTok: " + (q.get("msg") || "") };
+        say(m[tt] || tt, tt === "ok"); window.history.replaceState({}, "", "/"); setTab("more");
+      }
       const yt = q.get("yt");
       if (yt) {
         const m: Record<string, string> = {
@@ -107,6 +112,11 @@ export default function Panel() {
     setBusy("");
   }
 
+  async function connectTikTok() {
+    const t = await token();
+    window.location.href = `/api/tiktok/connect?t=${encodeURIComponent(t || "")}`;
+  }
+
   async function connectYouTube() {
     const t = await token();
     window.location.href = `/api/youtube/connect?t=${encodeURIComponent(t || "")}`;
@@ -137,6 +147,8 @@ export default function Panel() {
           </div>
           {v.stats && <div className="sub">👁 {fmt(+v.stats.viewCount)} · ❤️ {fmt(+v.stats.likeCount)} · 💬 {fmt(+v.stats.commentCount)}</div>}
           {v.youtube_url && <a href={v.youtube_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Ver en YouTube ({v.privacy})</a>}
+          {v.tiktok_status && <div className="sub">TikTok: {({ PUBLISH_COMPLETE: "publicado ✅", SEND_TO_USER_INBOX: "en tu bandeja (toca Publicar en TikTok)", sent: "enviado", uploading: "subiendo…", PROCESSING_UPLOAD: "procesando…", PROCESSING: "procesando…", failed: "error", FAILED: "error" } as any)[v.tiktok_status] || v.tiktok_status}{v.tiktok_privacy === "SELF_ONLY" ? " · privado" : ""}</div>}
+          {v.tiktok_error && <p className="err">TikTok: {v.tiktok_error}</p>}
           {v.error && <p className="err">{v.error}</p>}
         </div>
       </div>
@@ -294,6 +306,29 @@ export default function Panel() {
               <button className="btn red block" style={{ marginTop: 12 }} disabled={!st.configured.google} onClick={connectYouTube}>
                 {st.youtube.connected ? "Reconectar YouTube" : "Conectar YouTube"}</button>
               {!st.configured.google && <div className="warn">Falta GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET en Vercel.</div>}
+            </div>
+
+            <h2>TikTok</h2>
+            <div className="card">
+              <div className="row">
+                <div><b><span className={`dot ${st.tiktok.connected && st.tiktok.status === "ok" ? "on" : ""}`} />{st.tiktok.connected ? (st.tiktok.display_name || "Cuenta conectada") : "No conectado"}</b>
+                  <div className="sub">{st.tiktok.status === "reconnect_required" ? "TikTok pidió volver a autorizar." : "Publica cada video también en TikTok, a la misma hora"}</div></div>
+                <Switch on={s.tiktok_enabled} disabled={!st.tiktok.connected} onChange={(v) => save({ tiktok_enabled: v }, v ? "TikTok activado" : "TikTok desactivado")} />
+              </div>
+              <div className="row">
+                <div style={{ flex: 1 }}><b>Modo</b>
+                  <select className="in" style={{ marginTop: 6 }} value={s.tiktok_mode} onChange={(e) => save({ tiktok_mode: e.target.value })}>
+                    <option value="direct">Publicar directo</option><option value="draft">Enviar a borradores (yo toco Publicar)</option></select></div>
+              </div>
+              <div className="row">
+                <div style={{ flex: 1 }}><b>Privacidad (modo directo)</b>
+                  <select className="in" style={{ marginTop: 6 }} value={s.tiktok_privacy} onChange={(e) => save({ tiktok_privacy: e.target.value })}>
+                    <option value="SELF_ONLY">Solo yo (obligatorio hasta que TikTok apruebe la app)</option><option value="PUBLIC_TO_EVERYONE">Público</option>
+                    <option value="FOLLOWER_OF_CREATOR">Seguidores</option><option value="MUTUAL_FOLLOW_FRIENDS">Amigos</option></select></div>
+              </div>
+              <button className="btn red block" style={{ marginTop: 12 }} disabled={!st.configured.tiktok} onClick={connectTikTok}>
+                {st.tiktok.connected ? "Reconectar TikTok" : "Conectar TikTok"}</button>
+              {!st.configured.tiktok && <div className="warn">Falta TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET en Vercel.</div>}
             </div>
 
             <h2>Gastos de API</h2>

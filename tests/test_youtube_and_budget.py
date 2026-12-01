@@ -49,3 +49,33 @@ def test_publish_rejects_unapproved():
     v = r.create_video(status="pending_approval", topic="t")
     with pytest.raises(ValueError):
         publish_video(r, ChannelSettings(), Secrets(), v["id"])
+
+
+def test_tiktok_chunk_plan_and_caption():
+    from studio.tiktok.client import caption, chunk_plan
+    assert chunk_plan(20 * 1024 * 1024) == (20 * 1024 * 1024, 1)          # < 64 MB: single chunk
+    c, n = chunk_plan(150 * 1024 * 1024)
+    assert c == 10 * 1024 * 1024 and n == 15                                # 10 MB chunks, remainder in the last one
+    cap = caption("Leo y la ventana rota | Parte 1", ["#Shorts", "#valores"])
+    assert "#Shorts" not in cap and "#valores" in cap and len(cap) <= 2200
+
+
+def test_tiktok_privacy_falls_back_to_allowed():
+    from studio.tiktok.client import TikTok
+    p = TikTok.build_post_info("t", "PUBLIC_TO_EVERYONE", {"privacy_level_options": ["SELF_ONLY"]})
+    assert p["privacy_level"] == "SELF_ONLY" and p["is_aigc"] is True
+
+
+def test_tiktok_pass_posts_once_after_youtube():
+    import datetime as dt
+    from studio.scheduler import tiktok_pass
+    r = LocalRepo(":memory:")
+    s = r.get_settings(); s.tiktok_enabled = True; r.save_settings(s)
+    r.set_oauth("tiktok", {"refresh_token": "x"})
+    v = r.create_video(status="published", topic="a")
+    posted = []
+    def fake(repo, settings, secrets, vid):
+        posted.append(vid); repo.update_video(vid, tiktok_publish_id="p1")
+    now = dt.datetime.now(dt.timezone.utc)
+    tiktok_pass(r, Secrets(), now, post=fake); tiktok_pass(r, Secrets(), now, post=fake)
+    assert posted == [v["id"]]

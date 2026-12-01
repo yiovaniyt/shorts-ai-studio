@@ -12,8 +12,12 @@ export default function Privacy() {
         <p>Con tu autorización, la app solicita dos permisos de YouTube: <b>subir videos</b> (youtube.upload) y <b>ver información de
           tu canal y estadísticas</b> (youtube.readonly). Se usan únicamente para publicar en tu canal los videos que la app crea
           y para mostrarte visualizaciones y likes en tu panel.</p>
+        <h3>Datos de TikTok que usamos</h3>
+        <p>Si conectas TikTok, la app solicita <b>user.info.basic</b> (nombre visible de tu cuenta), <b>video.publish</b> (publicar
+          tus videos) y <b>video.upload</b> (enviarlos a tus borradores). Se usan solo para publicar en tu cuenta los videos creados
+          por la app. Puedes revocar el acceso en la configuración de TikTok → Seguridad → Apps.</p>
         <h3>Almacenamiento</h3>
-        <p>El token de acceso de YouTube se guarda cifrado en reposo en una base de datos privada (Supabase) a la que solo accede
+        <p>Los tokens de acceso de YouTube y TikTok se guardan cifrado en reposo en una base de datos privada (Supabase) a la que solo accede
           el servidor de la app. No se comparte, no se vende y no se usa para publicidad ni para entrenar modelos.</p>
         <h3>Uso limitado</h3>
         <p>El uso de la información recibida de las APIs de Google cumple la Política de datos de usuario de los servicios de
