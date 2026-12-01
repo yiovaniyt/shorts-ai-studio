@@ -103,10 +103,13 @@ export default function Panel() {
 
   async function act(id: string, action: string) {
     if (action === "publish_private_test" && !confirm("Se subirá a tu canal como PRIVADO (solo tú lo ves). ¿Continuar?")) return;
+    if (action === "publish_youtube" && !confirm(s.public_publishing_enabled ? "Se subirá a YouTube PÚBLICO ahora. ¿Continuar?" : "Se subirá a YouTube como PRIVADO (la publicación pública está apagada). ¿Continuar?")) return;
+    if (action === "publish_tiktok" && !confirm(`Se subirá este mismo video a TikTok (${s.tiktok_mode === "draft" ? "a tu bandeja de borradores" : "publicación directa"}). ¿Continuar?`)) return;
     setBusy(id + action);
     try {
       const d = await api(`/api/videos/${id}`, { method: "POST", body: JSON.stringify({ action }) });
-      say(action === "approve" ? "Aprobado: se publicará en su horario." : action === "reject" ? "Rechazado." : d.queued ? "Subida privada en cola: se hará en la próxima hora." : "Subida privada enviada. Revisa en unos minutos.");
+      const where = action === "publish_tiktok" ? "TikTok" : "YouTube";
+      say(action === "approve" ? "Aprobado: se publicará en su horario." : action === "reject" ? "Rechazado." : d.queued ? `Subida a ${where} en cola: la nube la hace en máx. ~10 min.` : `¡Subiendo a ${where}! Revisa en unos minutos.`);
       await load();
     } catch (e: any) { say(e.message, false); }
     setBusy("");
@@ -132,6 +135,9 @@ export default function Panel() {
   const shown = filter === "all" ? vids : vids.filter((v) => v.status === filter);
   const budgetPct = Math.min(100, (st.costs.today / Math.max(0.01, s.daily_budget_usd)) * 100);
 
+  // Upload buttons: the same video file can go to YouTube and/or TikTok.
+  const canYT = (v: any) => !v.youtube_id && ["pending_approval", "approved", "rejected"].includes(v.status);
+  const canTT = (v: any) => !["generating", "failed"].includes(v.status) && (!v.tiktok_status || ["failed", "FAILED"].includes(v.tiktok_status));
   const VideoCard = ({ v }: { v: any }) => (
     <div className="card">
       <div className="vid" onClick={() => setOpen(open === v.id ? null : v.id)}>
@@ -147,17 +153,24 @@ export default function Panel() {
           </div>
           {v.stats && <div className="sub">👁 {fmt(+v.stats.viewCount)} · ❤️ {fmt(+v.stats.likeCount)} · 💬 {fmt(+v.stats.commentCount)}</div>}
           {v.youtube_url && <a href={v.youtube_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Ver en YouTube ({v.privacy})</a>}
-          {v.tiktok_status && <div className="sub">TikTok: {({ PUBLISH_COMPLETE: "publicado ✅", SEND_TO_USER_INBOX: "en tu bandeja (toca Publicar en TikTok)", sent: "enviado", uploading: "subiendo…", PROCESSING_UPLOAD: "procesando…", PROCESSING: "procesando…", failed: "error", FAILED: "error" } as any)[v.tiktok_status] || v.tiktok_status}{v.tiktok_privacy === "SELF_ONLY" ? " · privado" : ""}</div>}
+          {v.tiktok_status && <div className="sub">TikTok: {({ PUBLISH_COMPLETE: "publicado ✅", queued: "en cola…", SEND_TO_USER_INBOX: "en tu bandeja (toca Publicar en TikTok)", sent: "enviado", uploading: "subiendo…", PROCESSING_UPLOAD: "procesando…", PROCESSING: "procesando…", failed: "error", FAILED: "error" } as any)[v.tiktok_status] || v.tiktok_status}{v.tiktok_privacy === "SELF_ONLY" ? " · privado" : ""}</div>}
           {v.tiktok_error && <p className="err">TikTok: {v.tiktok_error}</p>}
           {v.error && <p className="err">{v.error}</p>}
         </div>
       </div>
       {open === v.id && v.video_url && <video className="player" src={v.video_url} controls playsInline preload="metadata" poster={v.thumb_url || undefined} />}
+      {v.video_url && (canYT(v) || canTT(v)) && (
+        <div className="btns">
+          <button className="btn yt sm" disabled={!!busy || !canYT(v) || !st.youtube.connected} onClick={() => act(v.id, "publish_youtube")}>
+            {busy === v.id + "publish_youtube" ? "Enviando…" : v.youtube_id ? "✓ En YouTube" : "▶ Subir a YouTube"}</button>
+          <button className="btn tt sm" disabled={!!busy || !canTT(v) || !st.tiktok.connected} onClick={() => act(v.id, "publish_tiktok")}>
+            {busy === v.id + "publish_tiktok" ? "Enviando…" : !canTT(v) ? "✓ En TikTok" : v.tiktok_status && ["failed", "FAILED"].includes(v.tiktok_status) ? "♪ Reintentar TikTok" : "♪ Subir a TikTok"}</button>
+        </div>
+      )}
       {(v.status === "pending_approval" || v.status === "approved") && (
         <div className="btns">
           {v.status === "pending_approval" && <button className="btn red sm" disabled={!!busy} onClick={() => act(v.id, "approve")}>Aprobar</button>}
           <button className="btn sm" disabled={!!busy} onClick={() => act(v.id, "reject")}>Rechazar</button>
-          <button className="btn sm" disabled={!!busy || !st.youtube.connected} onClick={() => act(v.id, "publish_private_test")}>Subir privado (prueba)</button>
           {v.video_url && open !== v.id && <button className="btn ghost sm" onClick={() => setOpen(v.id)}>▶ Ver</button>}
         </div>
       )}
@@ -201,7 +214,7 @@ export default function Panel() {
               </div>
             </div>
             <button className="btn red block" disabled={!!busy} onClick={() => run("generate", true)}>
-              {busy === "generate+pub" ? "Enviando…" : "🚀 Crear y subir ahora"}
+              {busy === "generate+pub" ? "Enviando…" : st.tiktok.connected ? "🚀 Crear y subir a YouTube + TikTok" : "🚀 Crear y subir ahora"}
             </button>
             <div style={{ height: 10 }} />
             <button className="btn block" disabled={!!busy} onClick={() => run("generate")}>

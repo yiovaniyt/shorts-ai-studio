@@ -12,7 +12,9 @@ from .db import Repo
 from .youtube.client import YouTube
 
 
-def publish_video(repo: Repo, settings: ChannelSettings, secrets: Secrets, video_id: str, force_private: bool = False) -> dict:
+def publish_video(repo: Repo, settings: ChannelSettings, secrets: Secrets, video_id: str, force_private: bool = False,
+                  immediate: bool = False) -> dict:
+    """immediate=True (the dashboard's 'Subir a YouTube' button) uploads now instead of scheduling for the slot."""
     v = repo.get_video(video_id)
     if not v:
         raise ValueError("video not found")
@@ -40,7 +42,7 @@ def publish_video(repo: Repo, settings: ChannelSettings, secrets: Secrets, video
         desc += "\n\nVideos: Pexels (" + ", ".join(sorted({c["credit"] for c in credits})) + ")"
     public = settings.public_publishing_enabled and not force_private
     publish_at = None
-    if public and v.get("slot_key"):
+    if public and v.get("slot_key") and not immediate:
         from zoneinfo import ZoneInfo
         when = dt.datetime.strptime(v["slot_key"], "%Y-%m-%dT%H:%M").replace(tzinfo=ZoneInfo(settings.timezone))
         if when > dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=2):

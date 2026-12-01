@@ -29,6 +29,11 @@ on:
         description: "Publicar como privado (recomendado para pruebas)"
         type: boolean
         default: true
+      platform:
+        description: "publish: a qué plataforma subir"
+        type: choice
+        options: [youtube, tiktok, both]
+        default: youtube
       publish:
         description: "generate: subir a YouTube apenas termine"
         type: boolean
@@ -149,7 +154,7 @@ jobs:
         run: |
           case "${{ steps.cmd.outputs.name }}" in
             demo)     python -m studio demo --out demo.mp4 --lang "${{ inputs.language || 'es' }}" ;;
-            publish)  python -m studio publish "${{ inputs.video_id }}" ${{ inputs.private && '--private' || '' }} ;;
+            publish)  python -m studio publish "${{ inputs.video_id }}" --platform "${{ inputs.platform || 'youtube' }}" ${{ inputs.private && '--private' || '' }} ;;
             generate) python -m studio generate ${{ inputs.publish && '--publish' || '' }} ;;
             *)        python -m studio "${{ steps.cmd.outputs.name }}" ;;
           esac

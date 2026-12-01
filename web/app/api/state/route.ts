@@ -19,7 +19,7 @@ export const GET = handle(async (req) => {
       providers: d.providers || null, description: d.script?.description || "",
       tiktok_status: d.tiktok_status || null, tiktok_privacy: d.tiktok_privacy || null, tiktok_error: d.tiktok_error || d.tiktok_fail_reason || null,
     };
-    const want = ["pending_approval", "approved", "published", "uploading"].includes(r.status);
+    const want = ["pending_approval", "approved", "published", "uploading", "rejected"].includes(r.status);
     if (want && d.file) {
       const [vid, th] = await Promise.all([
         sb.storage.from("videos").createSignedUrl(d.file, 3600),

@@ -99,7 +99,7 @@ export async function order(command: string, inputs: Record<string, string> = {}
     return "now";
   }
   const cur = await getSettings();
-  const job = { id: crypto.randomUUID(), command, video_id: inputs.video_id || null, private: inputs.private !== "false", publish: inputs.publish === "true", at: new Date().toISOString() };
+  const job = { id: crypto.randomUUID(), command, video_id: inputs.video_id || null, private: inputs.private !== "false", publish: inputs.publish === "true", platform: inputs.platform || "youtube", at: new Date().toISOString() };
   const queue = [...(cur.job_queue || []), job].slice(-20);
   const { error } = await db().from("settings").upsert({ id: 1, data: { ...cur, job_queue: queue }, updated_at: new Date().toISOString() });
   if (error) throw new HttpError(500, `Supabase: ${error.message}`);

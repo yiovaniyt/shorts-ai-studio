@@ -135,7 +135,12 @@ def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
                 if j.get("publish") and v:
                     publish_now(repo, secrets, v["id"], publish)
             elif cmd == "publish":
-                publish(repo, repo.get_settings(), secrets, j["video_id"], force_private=j.get("private", True))
+                plat = j.get("platform") or "youtube"
+                if plat == "youtube" and j.get("private", True):
+                    publish(repo, repo.get_settings(), secrets, j["video_id"], force_private=True)
+                else:
+                    publish_now(repo, secrets, j["video_id"], publish,
+                                platforms=PLATFORMS[plat], force_private=j.get("private", True) or None)
             elif cmd == "stats":
                 refresh_stats(repo, secrets)
             else:
@@ -147,18 +152,39 @@ def process_jobs(repo: Repo, secrets: Secrets, make, publish) -> list[str]:
     return done
 
 
-def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None) -> dict:
-    """'Create and upload now': approve the fresh video and upload it right away (YouTube, then TikTok if enabled).
-    Private unless public publishing has been enabled in the dashboard."""
+PLATFORMS = {"youtube": ("youtube",), "tiktok": ("tiktok",), "both": ("youtube", "tiktok")}
+
+
+def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None, platforms=("youtube", "tiktok"),
+                force_private=None) -> dict:
+    """Upload the same video right away to the chosen platforms ('Crear y subir' = YouTube + TikTok).
+    Each platform is independent: a failure on one never blocks the other. TikTok is used when connected.
+    YouTube is private unless public publishing has been enabled in the dashboard."""
     from .publisher import publish_tiktok, publish_video
 
     publish = publish or publish_video
-    repo.update_video(video_id, status="approved")
     s = repo.get_settings()
-    v = publish(repo, s, secrets, video_id, force_private=not s.public_publishing_enabled)
-    if s.tiktok_enabled and repo.get_oauth("tiktok"):
+    if force_private is None:
+        force_private = not s.public_publishing_enabled
+    v, first_err = repo.get_video(video_id), None
+    if "youtube" in platforms and not v.get("youtube_id"):
+        try:
+            if v["status"] not in ("approved", "uploading"):
+                repo.update_video(video_id, status="approved")
+            import inspect
+            extra = {"immediate": True} if "immediate" in inspect.signature(publish).parameters else {}
+            v = publish(repo, s, secrets, video_id, force_private=force_private, **extra)
+        except Exception as e:
+            repo.log_error("youtube", str(e), video_id)
+            first_err = e
+    if "tiktok" in platforms and repo.get_oauth("tiktok"):
         try:
             v = publish_tiktok(repo, s, secrets, video_id)
         except Exception as e:
             repo.log_error("tiktok", str(e), video_id)
-    return v
+            first_err = first_err or e
+    elif "tiktok" in platforms and platforms == ("tiktok",):
+        first_err = RuntimeError("TikTok no está conectado: Más → Conectar TikTok.")
+    if first_err:
+        raise first_err
+    return repo.get_video(video_id) or v

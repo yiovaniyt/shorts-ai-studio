@@ -122,3 +122,25 @@ def test_series_three_parts_then_new_story():
     assert seen[0][2].scenes[-1].anim.startswith("cliff") and "Parte 2" in seen[0][2].scenes[-1].narration
     assert seen[2][2].scenes[-1].anim.startswith("lesson") and seen[2][2].anim["lesson"]          # part 3 ends with the lesson
     assert seen[1][2].scenes[1].narration.startswith("En la parte anterior")             # recap in part 2
+
+
+def test_upload_buttons_youtube_and_tiktok_independent(monkeypatch):
+    import studio.publisher as pubmod
+    from studio.scheduler import process_jobs
+    r = _repo(False)
+    v = r.create_video(status="pending_approval", topic="x")
+    r.set_oauth("tiktok", {"refresh_token": "t"})
+    sent = []
+    monkeypatch.setattr(pubmod, "publish_tiktok", lambda repo, s, sec, vid: sent.append(("tt", vid)) or repo.get_video(vid))
+
+    def yt(repo, settings, secrets, vid, force_private=False, immediate=False):
+        sent.append(("yt", vid, immediate))
+        repo.update_video(vid, status="published", youtube_id="abc")
+        return repo.get_video(vid)
+
+    s = r.get_settings()
+    s.job_queue = [{"id": "a", "command": "publish", "video_id": v["id"], "platform": "tiktok", "private": False},
+                   {"id": "b", "command": "publish", "video_id": v["id"], "platform": "youtube", "private": False}]
+    r.save_settings(s)
+    process_jobs(r, None, make=None, publish=yt)
+    assert sent == [("tt", v["id"]), ("yt", v["id"], True)]

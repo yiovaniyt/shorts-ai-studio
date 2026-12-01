@@ -50,6 +50,9 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 .btn:disabled { opacity: .5; }
 .btn.red { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 8px 26px rgba(255,45,61,.35); }
 .btn.ghost { background: transparent; }
+.btn.yt { background: #ff0033; border-color: #ff0033; color: #fff; }
+.btn.tt { background: #111; border-color: #25f4ee; color: #fff; box-shadow: inset 3px 0 0 #fe2c55; }
+.btn.yt, .btn.tt { flex: 1; }
 .btn.block { width: 100%; }
 .btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 11px; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
