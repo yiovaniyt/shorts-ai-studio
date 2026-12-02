@@ -144,12 +144,13 @@ def render_frames(storyboard: dict, work: Path, workers: int | None = None, log=
     if frames.exists():
         shutil.rmtree(frames)
     cmd = ["node", str(ANIMATOR / "render.mjs"), str(sb_path), str(frames), str(workers or os.cpu_count() or 2)]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=60 * 40)
+    expected = int(storyboard["duration"] * FPS + 0.999)
+    # CPU rendering takes ~2 s per frame on a 4-core runner: allow 3 s per frame (+10 min) so long videos never time out
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=max(60 * 40, expected * 3 + 600))
     if p.returncode != 0 or "PAGE ERROR" in p.stderr:
         raise RuntimeError(f"Animación 3D falló: {(p.stderr or p.stdout)[-1500:]}")
     log((p.stdout.strip().splitlines() or [""])[-1])
     n = len(list(frames.glob("f*.jpg")))
-    expected = int(storyboard["duration"] * FPS + 0.999)
     if n < expected:
         raise RuntimeError(f"Faltan cuadros: {n}/{expected}")
     return frames

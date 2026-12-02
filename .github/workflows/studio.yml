@@ -55,7 +55,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120   # the 3D render alone can take ~1 h for a 60-second video
     env:
       STUDIO_WORKDIR: ${{ github.workspace }}/work
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
