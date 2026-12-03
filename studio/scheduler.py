@@ -156,7 +156,7 @@ PLATFORMS = {"youtube": ("youtube",), "tiktok": ("tiktok",), "both": ("youtube",
 
 
 def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None, platforms=("youtube", "tiktok"),
-                force_private=None) -> dict:
+                force_private=None, tiktok_mode=None) -> dict:
     """Upload the same video right away to the chosen platforms ('Crear y subir' = YouTube + TikTok).
     Each platform is independent: a failure on one never blocks the other. TikTok is used when connected.
     YouTube is private unless public publishing has been enabled in the dashboard."""
@@ -164,6 +164,8 @@ def publish_now(repo: Repo, secrets: Secrets, video_id: str, publish=None, platf
 
     publish = publish or publish_video
     s = repo.get_settings()
+    if tiktok_mode:   # one-off override, e.g. "draft" while TikTok hasn't audited the app
+        s.tiktok_mode = tiktok_mode
     if force_private is None:
         force_private = not s.public_publishing_enabled
     v, first_err = repo.get_video(video_id), None

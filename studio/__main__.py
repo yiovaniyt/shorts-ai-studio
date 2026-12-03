@@ -1,7 +1,7 @@
 """CLI used by GitHub Actions:
   python -m studio tick                 # scheduled run (every 30 min)
   python -m studio generate             # make one video now (manual, from dashboard)
-  python -m studio publish <video_id> [--private] [--platform youtube|tiktok|both]
+  python -m studio publish <video_id> [--private] [--platform youtube|tiktok|both] [--tiktok-mode direct|draft]
   python -m studio stats                # refresh views/likes
   python -m studio demo                 # offline demo video (no API keys needed)
   python -m studio init-settings        # write default settings row
@@ -29,6 +29,8 @@ def main(argv=None):
     pb.add_argument("video_id")
     pb.add_argument("--private", action="store_true")
     pb.add_argument("--platform", choices=["youtube", "tiktok", "both"], default="youtube")
+    pb.add_argument("--tiktok-mode", choices=["direct", "draft"], default=None,
+                    help="draft = enviar a la bandeja de TikTok (funciona aunque la app no esté auditada)")
     sub.add_parser("stats")
     sub.add_parser("init-settings")
     d = sub.add_parser("demo")
@@ -54,7 +56,8 @@ def main(argv=None):
             v = publish_video(repo, repo.get_settings(), secrets, a.video_id, force_private=True)
         else:
             from .scheduler import PLATFORMS, publish_now
-            v = publish_now(repo, secrets, a.video_id, platforms=PLATFORMS[a.platform], force_private=a.private or None)
+            v = publish_now(repo, secrets, a.video_id, platforms=PLATFORMS[a.platform], force_private=a.private or None,
+                            tiktok_mode=a.tiktok_mode)
         print(json.dumps({"id": v["id"], "youtube_url": v.get("youtube_url"), "privacy": v.get("privacy"),
                           "tiktok_status": v.get("tiktok_status")}))
     elif a.cmd == "stats":
