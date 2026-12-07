@@ -61,7 +61,11 @@ def series_script(repo: Repo, settings: ChannelSettings):
     from .providers import series as series_mod
     spec, n = next_series(repo, settings)
     if spec is None:
+        from .providers import library
         done = [v["series"] for v in repo.list_videos(limit=200) if v.get("series") and v.get("status") != "failed"]
+        last = next((sr["lib"] for sr in done if isinstance(sr.get("lib"), int)), None)
+        spec = library.next_story(last, settings.story_style, settings.language)   # stories are used one by one
+    if spec is None:
         keys = [sr["key"] for sr in done]
         lessons = settings.story_style == "lessons"
         if settings.story_style == "mix":   # alternate: lesson story, then adventure, then lesson...

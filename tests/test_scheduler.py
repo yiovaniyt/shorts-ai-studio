@@ -178,3 +178,17 @@ def test_upload_buttons_youtube_and_tiktok_independent(monkeypatch):
     r.save_settings(s)
     process_jobs(r, None, make=None, publish=yt)
     assert sent == [("tt", v["id"]), ("yt", v["id"], True)]
+
+
+def test_story_library_has_10000_unique_stories_used_in_order():
+    from studio.providers import library, lessons, series
+    stories = library.load()
+    assert len(stories) >= 10_000 and len({s["key"] for s in stories}) == len(stories)
+    assert [s["lib"] for s in stories[:5]] == [0, 1, 2, 3, 4]
+    for s in stories[::97]:   # every kind of story can be turned into its 3 parts
+        for n in (1, 2, 3):
+            sc = lessons.lesson_episode(s, n) if s.get("kind") == "lesson" else series.episode(s, n)
+            assert sc.scenes and "{" not in sc.narration
+    eps = _run_series("mix", 15)
+    assert [e["lib"] for e in eps[::3]] == [0, 1, 2, 3, 4]          # one library story per 3 videos, in order
+    assert all(e["lib"] == eps[i - i % 3]["lib"] for i, e in enumerate(eps))

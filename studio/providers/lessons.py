@@ -340,6 +340,13 @@ STORIES = {
 RECAPS = {'verdad': ['En la parte anterior, {h} rompió una ventana y culpó al gato.', 'En la parte anterior, {h} decidió ir a casa de {a} a decir la verdad.'], 'compartir': ['En la parte anterior, {k} no tenía comida y todos se reían.', 'En la parte anterior, {h} compartió su sándwich con {k}.'], 'nuevo': ['En la parte anterior, nadie quería hablar con {k}, el nuevo de la clase.', 'En la parte anterior, descubrieron que {k} era rapidísim{ok}.'], 'paciencia': ['En la parte anterior, {h} se aburrió y olvidó su semilla.', 'En la parte anterior, {h} decidió cuidar su planta todos los días.'], 'equipo': ['En la parte anterior, {h} quiso hacerlo todo sol{oh} y su torre se cayó.', 'En la parte anterior, {h} pidió perdón a su equipo.'], 'promesa': ['En la parte anterior, {h} prometió ir a ver a {f}… y lo olvidó.', 'En la parte anterior, {h} rompió su promesa y {f} se fue triste.'], 'palabras': ['En la parte anterior, {h} se burló del dibujo de {k}.', 'En la parte anterior, {h} entendió que sus palabras lastimaron a {k}.'], 'planeta': ['En la parte anterior, {h} decidió limpiar el parque lleno de basura.', 'En la parte anterior, {a} vio a los niños limpiar y fue por ayuda.']}
 
 
+from .classics import CLASSICS  # noqa: E402
+
+for _k, _st in CLASSICS.items():
+    STORIES[_k] = _st
+    RECAPS[_k] = _st["recaps"]
+
+
 def new_lesson_series(avoid_keys: list[str], rng: random.Random | None = None) -> dict:
     r = rng or random.Random(time.time_ns())
     from .series import recent_kinds
@@ -355,7 +362,7 @@ def new_lesson_series(avoid_keys: list[str], rng: random.Random | None = None) -
 def _v(spec):
     end = lambda g: "a" if g == "f" else "o"
     return {"h": spec["hero"], "f": spec["friend"], "k": spec["kid"], "a": spec["adult"],
-            "oh": end(spec["g"]), "of": end(spec["fg"]), "ok": end(spec["kg"]),
+            "oh": end(spec["g"]), "of": end(spec["fg"]), "ok": end(spec["kg"]), "oa": end(spec.get("ag", "m")),
             "elh": "ella" if spec["g"] == "f" else "él", "elk": "ella" if spec["kg"] == "f" else "él",
             "lah": "la" if spec["g"] == "f" else "lo", "lak": "la" if spec["kg"] == "f" else "lo"}
 

@@ -5,6 +5,7 @@
   python -m studio stats                # refresh views/likes
   python -m studio demo                 # offline demo video (no API keys needed)
   python -m studio init-settings        # write default settings row
+  python -m studio build-library        # rebuild the 10,000-story library (studio/data)
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ def main(argv=None):
                     help="draft = enviar a la bandeja de TikTok (funciona aunque la app no esté auditada)")
     sub.add_parser("stats")
     sub.add_parser("init-settings")
+    sub.add_parser("build-library")
     d = sub.add_parser("demo")
     d.add_argument("--out", default="demo.mp4")
     d.add_argument("--lang", default="es")
@@ -63,6 +65,11 @@ def main(argv=None):
     elif a.cmd == "stats":
         from .publisher import refresh_stats
         print(refresh_stats(repo, secrets), "videos updated")
+    elif a.cmd == "build-library":
+        from .providers import library
+        stories = library.build()
+        library.save(stories)
+        print(len(stories), "historias guardadas en", library.PATH)
     elif a.cmd == "init-settings":
         repo.save_settings(repo.get_settings())
         print("ok")
