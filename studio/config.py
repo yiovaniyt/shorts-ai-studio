@@ -50,7 +50,7 @@ class ChannelSettings:
     tiktok_enabled: bool = False    # also post every video to TikTok
     tiktok_mode: str = "direct"     # "direct" (publish) | "draft" (send to the TikTok inbox, you tap Publish)
     tiktok_privacy: str = "SELF_ONLY"   # SELF_ONLY until TikTok audits the app; then PUBLIC_TO_EVERYONE
-    story_style: str = "lessons"    # "lessons" (stories with a moral) | "adventure" (mystery series)
+    story_style: str = "lessons"    # "lessons" (stories with a moral) | "adventure" (mystery series) | "mix" (alternate)
     visual_style: str = "3d"        # "3d" animated characters | "stock" real clips | "mix" (3D for stories)
     prepare_hours_ahead: float = 3.0
     # Orders left by the dashboard (picked up by the next cloud run): [{"id","command","video_id","private"}]

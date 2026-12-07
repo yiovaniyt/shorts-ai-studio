@@ -1,6 +1,6 @@
 """SeriesForge: free offline writer of 3-part story series (Part 1 → Part 2 → Part 3 with a happy ending).
-Four genres with their own arcs, combined with heroes, friends, places and objects → hundreds of different series.
-The same characters (same 'seed') appear in every part; each part can move to a new place (portal)."""
+Six genres with their own arcs, combined with heroes, friends, places and objects → hundreds of different series.
+The same characters (same 'seed') appear in every part; each part can move to a new place."""
 from __future__ import annotations
 
 import random
@@ -29,7 +29,7 @@ GENRES = {
         [  # Part 2
             ("Lo que pasó después, nadie lo esperaba.", "What happened next, nobody expected.", "hook", "A"),
             ("{od} empezó a brillar y a temblar.", "The {on} started to glow and shake.", "inspect", "A"),
-            ("De pronto, ¡puf! {h} y {f} aparecieron en {pB}.", "Suddenly, poof! {h} and {f} appeared {inB}.", "portal", "B"),
+            ("Su luz los guió, paso a paso, hasta {pB}.", "Its light guided them, step by step, to {pB}.", "walk", "B"),
             ("No había nadie… solo huellas brillantes.", "Nobody was there… only glowing footprints.", "twist:footsteps", "B"),
             ("Las siguieron, paso a paso.", "They followed them, step by step.", "flashlight", "B"),
             ("Al final, alguien con capucha los esperaba.", "At the end, someone in a hood was waiting.", "meet", "B"),
@@ -66,7 +66,7 @@ GENRES = {
         [
             ("El robot tenía un secreto.", "The robot had a secret.", "hook", "A"),
             ("Proyectó un mapa brillante en el aire.", "It projected a glowing map in the air.", "pet", "A"),
-            ("Y en un segundo, los tres viajaron a {pB}.", "And in a second, all three traveled to {pB}.", "portal", "B"),
+            ("Lo siguieron por un camino secreto hasta {pB}.", "They followed it down a secret path to {pB}.", "walk", "B"),
             ("Ahí vivían cientos de robots… pero estaban dormidos.", "Hundreds of robots lived there… but they were asleep.", "intro", "B"),
             ("{f} susurró: «¿Qué pasó aquí?»", "{f} whispered: \"What happened here?\"", "talkf", "B"),
             ("El robot señaló una luz apagada.", "The robot pointed at a dead light.", "inspect", "B"),
@@ -103,7 +103,7 @@ GENRES = {
             ("{h} seguía flotando y no sabía cómo parar.", "{h} kept floating with no way to stop.", "hook", "A"),
             ("Cada vez subía más y más alto.", "Higher and higher.", "power", "A"),
             ("{f} gritó: «¡Piensa en algo pesado!»", "{f} shouted: \"Think of something heavy!\"", "talkf", "A"),
-            ("De repente, ¡puf! apareció en {pB}.", "Suddenly, poof! They landed {inB}.", "portal", "B"),
+            ("Voló sin control y aterrizó de golpe en {pB}.", "They flew out of control and crash-landed {inB}.", "power", "B"),
             ("Alguien {la} estaba observando.", "Someone was watching.", "intro", "B"),
             ("Un encapuchado salió de las sombras.", "A hooded figure stepped out of the shadows.", "meet", "B"),
             ("«Ese poder no es un juguete», dijo.", "\"That power is not a toy,\" it said.", "twist:voice", "B"),
@@ -158,25 +158,119 @@ GENRES = {
             ("¿Quieres otra aventura? ¡Suscríbete!", "Want another adventure? Subscribe!", "cliff", "B"),
         ],
     ],
+    "treasure": [
+        [
+            ("{h} encontró {o}… y marcaba un tesoro escondido.", "{h} found {o}… and it pointed to a hidden treasure.", "hook", "A"),
+            ("Era una tarde aburrida en {pA}.", "It was a boring afternoon {inA}.", "intro", "A"),
+            ("Bajo una piedra, {h} vio algo brillar.", "Under a rock, {h} saw something shine.", "discover", "A"),
+            ("Era {o}, muy viejo y polvoriento.", "It was {o}, very old and dusty.", "inspect", "A"),
+            ("De repente, dibujó un camino de estrellas.", "Suddenly, it drew a path of stars.", "twist:map", "A"),
+            ("{f} dijo: «¡Es un mapa del tesoro!»", "{f} said: \"It's a treasure map!\"", "talkf", "A"),
+            ("{h} pensó un momento…", "{h} thought for a moment…", "think", "A"),
+            ("«¡Vamos a buscarlo!»", "\"Let's go find it!\"", "decide", "A"),
+            ("Pero alguien los estaba mirando desde lejos.", "But someone was watching them from afar.", "react", "A"),
+            ("¿Quién más quería el tesoro?", "Who else wanted the treasure?", "cliff", "A"),
+        ],
+        [
+            ("La búsqueda del tesoro continúa.", "The treasure hunt continues.", "hook", "A"),
+            ("El camino de estrellas los llevó hasta {pB}.", "The path of stars led them to {pB}.", "walk", "B"),
+            ("{f} señaló el suelo: «¡Mira, huellas!»", "{f} pointed at the ground: \"Look, footprints!\"", "point", "B"),
+            ("Alguien había llegado primero.", "Someone had gotten there first.", "twist:footsteps", "B"),
+            ("{h} sacó {od} otra vez.", "{h} took out the {on} again.", "inspect", "B"),
+            ("La flecha giró y giró…", "The arrow spun and spun…", "twist:compass", "B"),
+            ("¡El tesoro estaba muy cerca!", "The treasure was really close!", "react", "B"),
+            ("Y corrieron antes que el otro buscador.", "And they raced the other seeker.", "chase", "B"),
+            ("¿Llegarán a tiempo?", "Will they make it in time?", "cliff", "B"),
+        ],
+        [
+            ("Hoy por fin verán el tesoro.", "Today you'll finally see the treasure.", "hook", "B"),
+            ("{h} y {f} llegaron sin aliento.", "{h} and {f} arrived out of breath.", "run", "B"),
+            ("Ahí estaba el otro buscador… ¡era un niño perdido!", "There was the other seeker… a lost kid!", "meet", "B"),
+            ("Llevaba días buscando el tesoro para su pueblo.", "He had searched for days to help his town.", "talk", "B"),
+            ("{h} pensó: «Podemos buscarlo juntos».", "{h} thought: \"We can look for it together.\"", "think", "B"),
+            ("Los tres cavaron… y encontraron un cofre brillante.", "The three dug… and found a shining chest.", "discover", "B"),
+            ("¡Estaba lleno de estrellas doradas!", "It was full of golden stars!", "twist:star", "B"),
+            ("Y lo compartieron con todo el pueblo.", "And they shared it with the whole town.", "give", "B"),
+            ("El mejor tesoro fue hacer un amigo nuevo.", "The best treasure was a new friend.", "celebrate", "B"),
+            ("¿Quieres otra aventura? ¡Suscríbete!", "Want another adventure? Subscribe!", "cliff", "B"),
+        ],
+    ],
+    "time": [
+        [
+            ("Si este reloj se mueve, el tiempo va al revés.", "If this clock moves, time runs backwards.", "hook", "A"),
+            ("{h} y {f} exploraban {pA}.", "{h} and {f} were exploring {pA}.", "intro", "A"),
+            ("En un rincón encontraron {o}.", "In a corner they found {o}.", "discover", "A"),
+            ("Hacía tic, tac… pero al revés.", "It went tick, tock… backwards.", "inspect", "A"),
+            ("{f} dijo: «Dale cuerda, a ver qué pasa».", "{f} said: \"Wind it up, let's see.\"", "talkf", "A"),
+            ("Cuando {h} lo giró, todo empezó a moverse hacia atrás.", "When {h} turned it, everything started moving backwards.", "twist:clock", "A"),
+            ("Las hojas subían a los árboles.", "Leaves floated back up to the trees.", "react", "A"),
+            ("¡Y ellos se estaban haciendo más pequeños!", "And they were getting smaller!", "run", "A"),
+            ("¿Cómo detendrán el tiempo?", "How will they stop time?", "cliff", "A"),
+        ],
+        [
+            ("El tiempo seguía corriendo al revés.", "Time kept running backwards.", "hook", "A"),
+            ("{h} pensó rápido: «¡Hay que pararlo!»", "{h} thought fast: \"We have to stop it!\"", "think", "A"),
+            ("{od} tenía grabado un lugar: {pB}.", "The {on} had a place engraved on it: {pB}.", "inspect", "A"),
+            ("Corrieron hasta allá sin parar.", "They ran there without stopping.", "walk", "B"),
+            ("Ahí, una torre tenía un hueco del mismo tamaño.", "There, a tower had a hole the same size.", "point", "B"),
+            ("Pero las agujas giraban cada vez más rápido.", "But the hands spun faster and faster.", "twist:countdown", "B"),
+            ("{f} gritó: «¡Ya casi no queda tiempo!»", "{f} shouted: \"We're almost out of time!\"", "talkf", "B"),
+            ("{h} tomó aire y saltó.", "{h} took a breath and jumped.", "decide", "B"),
+            ("¿Lo logrará?", "Will it work?", "cliff", "B"),
+        ],
+        [
+            ("Último segundo… ¡ahora o nunca!", "Last second… now or never!", "hook", "B"),
+            ("{h} puso {od} en la torre.", "{h} put the {on} in the tower.", "inspect", "B"),
+            ("Una luz enorme lo cubrió todo.", "A huge light covered everything.", "power", "B"),
+            ("Las agujas se detuvieron…", "The hands stopped…", "twist:clock", "B"),
+            ("Y el tiempo volvió a avanzar, normal.", "And time moved forward again, normally.", "twist:lights", "B"),
+            ("{h} y {f} volvieron a su tamaño.", "{h} and {f} were back to their size.", "react", "B"),
+            ("{f} se rió: «¡Nunca más tocamos relojes raros!»", "{f} laughed: \"No more weird clocks!\"", "talkf", "B"),
+            ("Se abrazaron felices.", "They hugged, happy.", "hug", "B"),
+            ("¿Quieres otra aventura? ¡Suscríbete!", "Want another adventure? Subscribe!", "cliff", "B"),
+        ],
+    ],
 }
 TITLES = {
     "mystery": ("{h} y el secreto de {od}", "{h} and the secret of the {on}"),
     "robot": ("{h} y el robot perdido", "{h} and the lost robot"),
     "power": ("{h} y el superpoder secreto", "{h} and the secret superpower"),
     "ghost": ("{h} y el fantasma de {pA}", "{h} and the ghost of {pA}"),
+    "treasure": ("{h} y el tesoro escondido", "{h} and the hidden treasure"),
+    "time": ("{h} y el reloj al revés", "{h} and the backwards clock"),
 }
 PLACE_FOR_B = {"robot": "city", "power": "space", "ghost": "park"}
 
 
+GENRE_OBJECTS = {"robot": ["robot"], "treasure": ["map", "compass", "key"], "time": ["clock"]}
+
+
+def recent_kinds(keys: list[str], n: int) -> list[str]:
+    """Story kinds (2nd field of a series key) of the last n different series, newest first."""
+    out, seen = [], set()
+    for k in keys:
+        if " · " not in k or k in seen:
+            continue
+        seen.add(k)
+        out.append(k.split(" · ")[1])
+        if len(out) >= n:
+            break
+    return out
+
+
 def new_series(lang: str, avoid: list[str], rng: random.Random | None = None) -> dict:
+    """A new series whose genre differs from the last few series, so the story changes every 3 videos."""
     r = rng or random.Random(time.time_ns())
+    recent = recent_kinds(avoid, len(GENRES) - 2)
+    genres = [g for g in GENRES if g not in recent] or list(GENRES)
     for _ in range(300):
-        genre = r.choice(list(GENRES))
+        genre = r.choice(genres)
         (hero, g), (friend, fg) = r.sample(HEROES[lang], 2)
         a, b = r.sample(PLACES, 2)
         if genre in PLACE_FOR_B:
             b = next((p for p in PLACES if p[0] == PLACE_FOR_B[genre] and p[0] != a[0]), b)
-        obj = next(o for o in OBJECTS if o[0] == "robot") if genre == "robot" else r.choice([o for o in OBJECTS if o[0] != "robot"])
+        allowed = GENRE_OBJECTS.get(genre)
+        obj = r.choice([o for o in OBJECTS if (o[0] in allowed if allowed else o[0] not in ("robot", "clock"))])
         key = f"{hero} · {genre} · {obj[0]} · {a[0]}"
         if not any(key.split(" · ")[:3] == x.split(" · ")[:3] for x in avoid):
             break

@@ -27,7 +27,7 @@ export const POST = handle(async (req) => {
     next.language = body.language;
   }
   if ("story_style" in body) {
-    if (!["lessons", "adventure"].includes(body.story_style)) throw new HttpError(400, "Tipo de historia inválido.");
+    if (!["lessons", "adventure", "mix"].includes(body.story_style)) throw new HttpError(400, "Tipo de historia inválido.");
     next.story_style = body.story_style;
   }
   if ("visual_style" in body) {

@@ -275,7 +275,8 @@ export default function Panel() {
               <label className="f"><span>Tipo de historias</span>
                 <select className="in" value={form.story_style || "lessons"} onChange={(e) => setForm({ ...form, story_style: e.target.value })}>
                   <option value="lessons">Historias con enseñanza (valores)</option>
-                  <option value="adventure">Aventuras y misterio</option></select></label>
+                  <option value="adventure">Aventuras y misterio</option>
+                  <option value="mix">Variado (alterna enseñanza y aventura)</option></select></label>
               <label className="f"><span>Estilo visual</span>
                 <select className="in" value={form.visual_style || "3d"} onChange={(e) => setForm({ ...form, visual_style: e.target.value })}>
                   <option value="3d">Animación 3D con personajes</option>

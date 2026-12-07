@@ -48,7 +48,8 @@ def next_series(repo: Repo, settings: ChannelSettings):
         sr = v.get("series")
         if not sr or v.get("status") == "failed":
             continue
-        same_style = (sr.get("kind") == "lesson") == (settings.story_style == "lessons" and settings.language == "es")
+        same_style = settings.story_style == "mix" or (
+            (sr.get("kind") == "lesson") == (settings.story_style == "lessons" and settings.language == "es"))
         if sr.get("episode", 3) < 3 and sr.get("lang") == settings.language and same_style:
             return sr, sr["episode"] + 1
         return None, 1
@@ -60,8 +61,12 @@ def series_script(repo: Repo, settings: ChannelSettings):
     from .providers import series as series_mod
     spec, n = next_series(repo, settings)
     if spec is None:
-        keys = [v["series"]["key"] for v in repo.list_videos(limit=200) if v.get("series")]
-        if settings.story_style == "lessons" and settings.language == "es":
+        done = [v["series"] for v in repo.list_videos(limit=200) if v.get("series") and v.get("status") != "failed"]
+        keys = [sr["key"] for sr in done]
+        lessons = settings.story_style == "lessons"
+        if settings.story_style == "mix":   # alternate: lesson story, then adventure, then lesson...
+            lessons = not (done and done[0].get("kind") == "lesson")
+        if lessons and settings.language == "es":
             spec = lessons_mod.new_lesson_series(keys)
         else:
             spec = series_mod.new_series(settings.language, keys)

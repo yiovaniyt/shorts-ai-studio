@@ -342,7 +342,8 @@ RECAPS = {'verdad': ['En la parte anterior, {h} rompió una ventana y culpó al 
 
 def new_lesson_series(avoid_keys: list[str], rng: random.Random | None = None) -> dict:
     r = rng or random.Random(time.time_ns())
-    recent = [k.split(" · ")[1] for k in avoid_keys[:6] if " · " in k]   # don't repeat a story too soon
+    from .series import recent_kinds
+    recent = recent_kinds(avoid_keys, len(STORIES) - 3)   # the last 5 different stories never come back yet
     choices = [s for s in STORIES if s not in recent] or list(STORIES)
     story = r.choice(choices)
     (h, g), (f, fg), (k, kg) = r.sample(KIDS, 3)

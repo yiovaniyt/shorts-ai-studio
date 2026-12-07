@@ -124,6 +124,40 @@ def test_series_three_parts_then_new_story():
     assert seen[1][2].scenes[1].narration.startswith("En la parte anterior")             # recap in part 2
 
 
+def _run_series(style, n):
+    from studio.pipeline import series_script
+    r = LocalRepo(":memory:")
+    s = r.get_settings()
+    s.story_style = style
+    out = []
+    for i in range(n):
+        sc, info = series_script(r, s)
+        v = r.create_video(status="published", topic=sc.topic, title=sc.title)
+        r.update_video(v["id"], series=info)
+        out.append(info)
+    return out
+
+
+def test_story_changes_every_three_videos_without_repeating():
+    for style in ("adventure", "lessons"):
+        eps = _run_series(style, 30)
+        kinds = [(e.get("genre") or e.get("story")) for e in eps[::3]]
+        assert all(e["episode"] == i % 3 + 1 for i, e in enumerate(eps))
+        assert all(len(set(eps[i]["key"] for i in range(j, j + 3))) == 1 for j in range(0, 30, 3))
+        assert all(kinds[i] not in kinds[i + 1:i + 5] for i in range(len(kinds)))   # no story comes back within 4 series
+
+
+def test_mix_style_alternates_lessons_and_adventures():
+    eps = _run_series("mix", 12)
+    assert [e.get("kind") == "lesson" for e in eps[::3]] == [True, False, True, False]
+
+
+def test_portal_only_in_ghost_story():
+    from studio.providers.series import GENRES
+    uses = {g for g, parts in GENRES.items() for part in parts for *_, act, _w in part if act == "portal"}
+    assert uses == {"ghost"}
+
+
 def test_upload_buttons_youtube_and_tiktok_independent(monkeypatch):
     import studio.publisher as pubmod
     from studio.scheduler import process_jobs
