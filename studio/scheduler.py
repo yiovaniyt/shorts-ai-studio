@@ -71,6 +71,10 @@ def tick(repo: Repo, secrets: Secrets | None = None, now: dt.datetime | None = N
             break
         except Exception as e:  # logged inside make_video; continue with other slots
             report["skipped"].append(f"{key}: {e}")
+    if not settings.require_approval:   # approval turned off: scheduled videos waiting for review go out on their own
+        for v in repo.list_videos(status="pending_approval", limit=50):
+            if v.get("slot_key"):
+                repo.update_video(v["id"], status="approved")
     # publish: approved videos for slots due within the next 15 minutes (or overdue)
     for v in repo.list_videos(status="approved", limit=20):
         key = v.get("slot_key")

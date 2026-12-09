@@ -5,6 +5,7 @@
   python -m studio stats                # refresh views/likes
   python -m studio demo                 # offline demo video (no API keys needed)
   python -m studio init-settings        # write default settings row
+  python -m studio set require_approval=false   # change a channel setting
   python -m studio build-library        # rebuild the 10,000-story library (studio/data)
 """
 from __future__ import annotations
@@ -35,6 +36,8 @@ def main(argv=None):
     sub.add_parser("stats")
     sub.add_parser("init-settings")
     sub.add_parser("build-library")
+    st = sub.add_parser("set", help="cambiar un ajuste del canal, p. ej. require_approval=false")
+    st.add_argument("pairs", nargs="+")
     d = sub.add_parser("demo")
     d.add_argument("--out", default="demo.mp4")
     d.add_argument("--lang", default="es")
@@ -65,6 +68,22 @@ def main(argv=None):
     elif a.cmd == "stats":
         from .publisher import refresh_stats
         print(refresh_stats(repo, secrets), "videos updated")
+    elif a.cmd == "set":
+        s = repo.get_settings()
+        for pair in a.pairs:
+            k, _, val = pair.partition("=")
+            if not hasattr(s, k):
+                raise SystemExit(f"ajuste desconocido: {k}")
+            cur = getattr(s, k)
+            if isinstance(cur, bool):
+                val = val.strip().lower() in ("1", "true", "si", "sí", "on", "yes")
+            elif isinstance(cur, int):
+                val = int(val)
+            elif isinstance(cur, float):
+                val = float(val)
+            setattr(s, k, val)
+        repo.save_settings(s)
+        print(json.dumps({p.partition("=")[0]: getattr(s, p.partition("=")[0]) for p in a.pairs}))
     elif a.cmd == "build-library":
         from .providers import library
         stories = library.build()

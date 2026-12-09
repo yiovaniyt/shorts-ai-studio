@@ -192,3 +192,18 @@ def test_story_library_has_10000_unique_stories_used_in_order():
     eps = _run_series("mix", 15)
     assert [e["lib"] for e in eps[::3]] == [0, 1, 2, 3, 4]          # one library story per 3 videos, in order
     assert all(e["lib"] == eps[i - i % 3]["lib"] for i, e in enumerate(eps))
+
+
+def test_scheduled_videos_go_out_alone_when_approval_is_off():
+    import datetime as dt
+    from studio.scheduler import tick
+    r = LocalRepo(":memory:")
+    s = r.get_settings()
+    s.automation_enabled, s.require_approval, s.schedule = True, False, []
+    r.save_settings(s)
+    now = dt.datetime.now(dt.timezone.utc)
+    key = now.astimezone(__import__("zoneinfo").ZoneInfo(s.timezone)).strftime("%Y-%m-%dT%H:%M")
+    v = r.create_video(status="pending_approval", slot_key=key, title="t")
+    sent = []
+    tick(r, now=now, make=lambda *a, **k: None, publish=lambda repo, st, sec, vid, **k: sent.append(vid))
+    assert sent == [v["id"]]

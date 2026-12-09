@@ -209,7 +209,7 @@ export default function Panel() {
                 }} />
               </div>
               <div className="row">
-                <div><b>Aprobar antes de publicar</b><div className="sub">Revisa cada video antes de que salga</div></div>
+                <div><b>Aprobar antes de publicar</b><div className="sub">{s.require_approval ? "Encendido: cada video espera a que le des Aprobar" : "Apagado: los videos programados se suben solos a su hora"}</div></div>
                 <Switch on={s.require_approval} onChange={(v) => save({ require_approval: v })} />
               </div>
             </div>

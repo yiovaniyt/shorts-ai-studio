@@ -19,7 +19,7 @@ on:
       command:
         description: "Qué ejecutar"
         type: choice
-        options: [demo, generate, tick, publish, stats, init-settings]
+        options: [demo, generate, tick, publish, stats, init-settings, auto-approve]
         default: demo
       video_id:
         description: "ID del video (solo para publish)"
@@ -161,6 +161,7 @@ jobs:
             demo)     python -m studio demo --out demo.mp4 --lang "${{ inputs.language || 'es' }}" ;;
             publish)  python -m studio publish "${{ inputs.video_id }}" --platform "${{ inputs.platform || 'youtube' }}" ${{ inputs.private && '--private' || '' }} ${{ (inputs.tiktok_mode == 'direct' || inputs.tiktok_mode == 'draft') && format('--tiktok-mode {0}', inputs.tiktok_mode) || '' }} ;;
             generate) python -m studio generate ${{ inputs.publish && '--publish' || '' }} ;;
+            auto-approve) python -m studio set require_approval=false && python -m studio tick ;;
             *)        python -m studio "${{ steps.cmd.outputs.name }}" ;;
           esac
 

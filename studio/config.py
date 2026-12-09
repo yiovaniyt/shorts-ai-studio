@@ -36,7 +36,7 @@ class ChannelSettings:
     automation_enabled: bool = False
     # Public auto-publishing stays OFF until the owner confirms tests work.
     public_publishing_enabled: bool = False
-    require_approval: bool = True
+    require_approval: bool = False   # True = every scheduled video waits for 'Aprobar' in the dashboard
     theme: str = "misterios e historias de suspenso para toda la familia"
     language: str = "es"            # "es" | "en"
     duration_seconds: int = 45      # 30..60

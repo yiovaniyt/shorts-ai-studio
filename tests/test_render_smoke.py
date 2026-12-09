@@ -27,4 +27,4 @@ def test_render_smoke(tmp_path, monkeypatch):
     v = make_video(r, ChannelSettings(), Secrets(), providers=(Tiny(), ToneTTS(), ProceduralVisuals()), keep_work=True)
     info = verify_playable(__import__("pathlib").Path(v["local_path"]))
     assert info["width"] == 1080 and info["height"] == 1920 and info["duration"] > 2
-    assert v["status"] == "pending_approval"
+    assert v["status"] == "approved"   # approval is off by default: scheduled videos go out on their own
