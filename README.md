@@ -13,6 +13,12 @@ Sistema en la nube para crear, editar y publicar YouTube Shorts con IA, controla
 - Control de gasto diario y registro de errores.
 - 19 pruebas automáticas (`pytest`).
 
+## Historias con IA (3D)
+- Con el secreto `ANTHROPIC_API_KEY` en GitHub, Claude escribe una historia nueva de 3 partes para cada serie,
+  cada una con un tema distinto (cazadores, fútbol, piratas, la Luna, dinosaurios, cocina…, 40 temas que rotan).
+  Una llamada por historia (unos $0.15, dentro del límite de gasto diario). Las partes 2 y 3 reutilizan la misma historia.
+- Sin clave, o si la llamada falla, usa la biblioteca gratis de historias. Ajuste `story_writer`: `auto` | `templates`.
+
 ## GitHub Actions
 - **CI**: corre las pruebas en cada cambio.
 - **Studio**: motor en la nube. Cada 30 min (`tick`), estadísticas diarias, y ejecución manual:
