@@ -83,12 +83,13 @@ _PERSON = {"type": "object", "additionalProperties": False, "required": ["name",
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["title", "summary", "prop", "hero", "friend", "kid", "adult", "lesson", "parts"],
+    "required": ["title", "summary", "trend", "prop", "hero", "friend", "kid", "adult", "lesson", "parts"],
     "properties": {
         "title": {"type": "string", "description": "Series title without 'Parte N', max 60 chars"},
         "summary": {"type": "string", "description": "One-sentence summary of the whole plot (used to avoid repeats)"},
         "prop": {"type": "string", "enum": PROPS, "description": "The one object that matters most in the story"},
         "hero": _PERSON, "friend": _PERSON, "kid": _PERSON, "adult": _PERSON,
+        "trend": {"type": "string", "description": "The trending topic the story is built on, or empty string if the THEME was used"},
         "lesson": {"type": "string", "description": "Short moral for the end of part 3, or empty string if none"},
         "parts": {"type": "array", "description": "Exactly 3 parts", "items": {
             "type": "object", "additionalProperties": False, "required": ["lines", "recap"],
@@ -112,7 +113,11 @@ Rules:
 - Use 1-2 "twist:..." actions per part at surprising moments. Use places only from the list that fit the theme; a part can move to a second place.
 - Give the 4 characters fresh, varied Spanish names (not Sofía, Leo, Mateo or Luna). The adult can be a coach, a captain, a grandma, a zookeeper... fitting the theme.
 - Family-friendly: suspense and humor yes; violence, weapons used on living beings, gore or real brands no. Original characters only, no copyrighted ones.
-- The title must make people curious and mention the theme."""
+- The title must make people curious and mention the theme.
+- If "Trending now" topics are given: pick the ONE that kids and families would find most exciting and that can safely inspire
+  a kids' story (a sport, a game, an animal, a holiday, a science or space event, a movie-style idea...). Build the story's world
+  around it and write it in "trend". Never use real people's names, real brands, politics, crime, accidents, deaths, disasters,
+  wars or anything sad or scary as the topic. If none fits, ignore them, use the THEME and leave "trend" empty."""
 
 
 def recent_ai(series_list: list[dict]) -> tuple[list[str], list[str]]:
@@ -141,7 +146,7 @@ def _validate(d: dict) -> None:
 
 
 def new_series(client, model: str, recent_series: list[dict], guard=None, lessons: bool = True,
-               rng: random.Random | None = None) -> dict:
+               rng: random.Random | None = None, trending: list[str] | None = None) -> dict:
     """Ask Claude for a new 3-part story and return a series spec (kind 'ai') with the whole story inside."""
     r = rng or random.Random(time.time_ns())
     themes, plots = recent_ai(recent_series)
@@ -149,6 +154,10 @@ def new_series(client, model: str, recent_series: list[dict], guard=None, lesson
     user = (f"THEME: {theme}\nPlaces that fit this theme: {', '.join(THEMES[theme])} (you may also use others from the list if they fit).\n"
             f"Lesson: {'include a short, natural moral at the end of part 3' if lessons else 'no moral; pure adventure (lesson = empty string)'}.\n"
             "Recent stories (do NOT repeat these plots):\n- " + "\n- ".join(plots[:30] or ["(none)"]))
+    trending = [t.strip() for t in (trending or []) if t and t.strip()][:25]
+    if trending:   # what people search and watch right now; the model picks a family-safe one or falls back to THEME
+        user += ("\nTrending now (Google Trends / YouTube, pick at most one, only if family-safe):\n- " + "\n- ".join(trending)
+                 + "\nIf you use a trend, choose the places that fit it from the full list.")
     if guard:
         guard.reserve(0.25, "Claude story")
     kwargs = dict(model=model, max_tokens=16000, system=SYSTEM, messages=[{"role": "user", "content": user}],
@@ -166,7 +175,8 @@ def new_series(client, model: str, recent_series: list[dict], guard=None, lesson
     d = json.loads(text)
     _validate(d)
     key = f"ai · {d['title']} · {r.randint(1000, 9999)}"
-    return {"kind": "ai", "theme": theme, "title": d["title"], "summary": d["summary"], "prop": d["prop"],
+    trend = (d.get("trend") or "").strip()
+    return {"kind": "ai", "theme": f"tendencia: {trend}" if trend else theme, "trend": trend, "title": d["title"], "summary": d["summary"], "prop": d["prop"],
             "hero": d["hero"], "friend": d["friend"], "kid": d["kid"], "adult": d["adult"],
             "lesson": d["lesson"].strip(), "parts": d["parts"][:3], "lang": "es",
             "seed": r.randint(1, 99999), "key": key}

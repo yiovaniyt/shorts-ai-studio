@@ -19,7 +19,7 @@ def available() -> bool:
     return shutil.which("node") is not None and (ANIMATOR / "engine.js").exists() and (ANIMATOR / "node_modules" / "three").exists()
 
 
-def build_storyboard(script: Script, durations: list[float], seed: int, words=None) -> dict:
+def build_storyboard(script: Script, durations: list[float], seed: int, words=None, look: str = "3d") -> dict:
     """Fast cutting like popular Shorts: each scene is split into ~1.4 s shots that cycle camera variants."""
     import random
     a = script.anim or {}
@@ -60,7 +60,7 @@ def build_storyboard(script: Script, durations: list[float], seed: int, words=No
             "friend": a.get("friend") or {"gender": rnd.choice("fm")},
             "kid3": a.get("kid3"), "adult": a.get("adult"), "kind": "lesson" if a.get("kid3") else "adventure",
             "words": [[round(w.start, 3), round(w.end, 3)] for w in (words or [])],
-            "shots": shots, "cards": cards, "episode": ep, "parts": parts}
+            "shots": shots, "cards": cards, "episode": ep, "parts": parts, "look": "2d" if look == "2d" else "3d"}
 
 
 def sound_events(sb: dict) -> list[dict]:

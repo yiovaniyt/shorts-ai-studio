@@ -55,6 +55,10 @@ class ChannelSettings:
     # "auto": with ANTHROPIC_API_KEY, Claude writes a brand-new 3-part story on a different theme for every series
     # (one call per story, ~$0.15); without a key, the free story library. "templates": always the free library.
     story_writer: str = "auto"
+    # With Claude stories: build each new story around something trending today (family-safe only), else a rotating theme.
+    trending_stories: bool = True
+    # "3d" = the original lit 3D look; "2d" = flat cartoon look (cel shading, ink outlines, flat side camera) on the same engine.
+    animation_look: str = "2d"
     prepare_hours_ahead: float = 3.0
     # Orders left by the dashboard (picked up by the next cloud run): [{"id","command","video_id","private"}]
     job_queue: list = field(default_factory=list)

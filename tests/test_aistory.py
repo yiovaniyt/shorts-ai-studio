@@ -3,6 +3,9 @@ and a failing API call falls back to the free library. Uses a fake Anthropic cli
 import json
 from types import SimpleNamespace
 
+import pytest
+
+from studio import pipeline
 from studio.db import LocalRepo
 from studio.pipeline import series_script
 from studio.providers import aistory
@@ -23,9 +26,14 @@ def _story(title):
             "lesson": "Escuchar a los demás nos hace mejores.", "parts": [part(1), part(2), part(3)]}
 
 
+@pytest.fixture(autouse=True)
+def no_network_trends(monkeypatch):
+    monkeypatch.setattr(pipeline.trends, "inspiration", lambda lang, key: [])
+
+
 class FakeClient:
-    def __init__(self, fail=False):
-        self.calls, self.fail = [], fail
+    def __init__(self, fail=False, trend=""):
+        self.calls, self.fail, self.trend = [], fail, trend
         self.messages = SimpleNamespace(create=self._create)
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
@@ -35,7 +43,7 @@ class FakeClient:
         self.calls.append(kw)
         title = f"Historia {len(self.calls)}"
         return SimpleNamespace(stop_reason="end_turn", usage=SimpleNamespace(input_tokens=2000, output_tokens=5000),
-                               content=[SimpleNamespace(type="text", text=json.dumps(_story(title)))])
+                               content=[SimpleNamespace(type="text", text=json.dumps(_story(title) | {"trend": self.trend}))])
 
 
 def _writer(client):
@@ -95,3 +103,34 @@ def test_schema_only_uses_engine_vocabulary():
     assert set(line["place"]["enum"]) == set(aistory.PLACES)
     for places in aistory.THEMES.values():
         assert set(places) <= set(aistory.PLACES)
+
+
+def test_trending_topics_reach_the_prompt_and_name_the_story(monkeypatch):
+    monkeypatch.setattr(pipeline.trends, "inspiration", lambda lang, key: ["Final del Mundial de Clubes", "Eclipse solar"])
+    r, client = LocalRepo(":memory:"), FakeClient(trend="Final del Mundial de Clubes")
+    s = r.get_settings()
+    (_, info), = _run(r, s, _writer(client), 1)
+    prompt = client.calls[0]["messages"][0]["content"]
+    assert "Trending now" in prompt and "Eclipse solar" in prompt
+    assert info["trend"] == "Final del Mundial de Clubes" and info["theme"].startswith("tendencia:")
+
+
+def test_trending_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(pipeline.trends, "inspiration", lambda lang, key: pytest.fail("trends should not be fetched"))
+    r, client = LocalRepo(":memory:"), FakeClient()
+    s = r.get_settings()
+    s.trending_stories = False
+    (_, info), = _run(r, s, _writer(client), 1)
+    assert "Trending now" not in client.calls[0]["messages"][0]["content"] and info["trend"] == ""
+
+
+def test_no_family_safe_trend_keeps_the_rotating_theme():
+    sp = aistory.new_series(FakeClient(trend=""), "claude-opus-5-5", [], trending=["noticia triste"])
+    assert sp["theme"] in aistory.THEMES and sp["trend"] == ""
+
+
+def test_storyboard_carries_the_2d_look():
+    sp = aistory.new_series(FakeClient(), "claude-opus-5-5", [])
+    sc = aistory.episode(sp, 1)
+    assert animated.build_storyboard(sc, [1.5] * len(sc.scenes), seed=1, look="2d")["look"] == "2d"
+    assert animated.build_storyboard(sc, [1.5] * len(sc.scenes), seed=1)["look"] == "3d"

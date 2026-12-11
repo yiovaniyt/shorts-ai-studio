@@ -56,7 +56,7 @@ def next_series(repo: Repo, settings: ChannelSettings):
     return None, 1
 
 
-def series_script(repo: Repo, settings: ChannelSettings, ai_writer=None):
+def series_script(repo: Repo, settings: ChannelSettings, ai_writer=None, secrets: Secrets | None = None):
     """Next 3-part series video. With `ai_writer` (a ClaudeScriptProvider), every new series is a brand-new story
     written by Claude on a rotating theme; otherwise (or if that call fails) the free story library is used."""
     from .providers import lessons as lessons_mod
@@ -65,9 +65,12 @@ def series_script(repo: Repo, settings: ChannelSettings, ai_writer=None):
     done = [v["series"] for v in repo.list_videos(limit=200) if v.get("series") and v.get("status") != "failed"]
     if spec is None and ai_writer is not None and settings.language == "es":
         from .providers import aistory
+        hot = []
+        if settings.trending_stories:   # today's trends (free Google Trends RSS + YouTube most popular if the key exists)
+            hot = trends.inspiration(settings.language, (secrets or Secrets()).youtube_api_key)
         try:
             spec = aistory.new_series(ai_writer.client, ai_writer.model, done, ai_writer.guard,
-                                      lessons=settings.story_style != "adventure")
+                                      lessons=settings.story_style != "adventure", trending=hot)
         except Exception as e:   # no budget, API down, bad output... -> free library, and leave a note
             log.warning("AI story failed, using the library: %s", e)
             repo.log_error("ai_story", str(e)[:1500])
@@ -117,7 +120,7 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
         if writer.name in ("storyforge", "seriesforge") or settings.story_writer == "templates":
             script, series_info = series_script(repo, settings)   # free writer: 3-part series
         elif ai_series:
-            script, series_info = series_script(repo, settings, ai_writer=writer)   # Claude writes a new story per series
+            script, series_info = series_script(repo, settings, ai_writer=writer, secrets=secrets)   # Claude writes a new story per series
         else:
             script = write_script(writer, settings, repo, secrets)
         repo.update_video(vid, topic=script.topic, title=script.title, script=script.to_dict(), series=series_info)
@@ -134,7 +137,8 @@ def make_video(repo: Repo, settings: ChannelSettings, secrets: Secrets | None = 
             # 3D block-character animation (three.js), with a "PART 2" end card
             total = speech.duration + animated.END_CARD
             durs = scene_times(speech.words, counts, total)
-            sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000, words=speech.words)
+            sb = animated.build_storyboard(script, durs, seed=abs(hash(vid)) % 100000, words=speech.words,
+                                         look=settings.animation_look)
             frames = animated.render_frames(sb, work, log=log.info)
             cuts = [sh["t0"] for sh in sb["shots"][1:]]
             mixed = audio_mod.mix(speech.audio, total, mood, cuts, work / "mix.wav", seed=abs(hash(vid)) % 1000,
