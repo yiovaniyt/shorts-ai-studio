@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
 const W = 1080, H = 1920;
 const SB = await (await fetch(new URLSearchParams(location.search).get('sb') || 'storyboard.json')).json();
@@ -19,6 +20,44 @@ renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - 
 document.body.prepend(renderer.domElement);
 // cinematic finish done by the page compositor (free): colour grade, vignette, impact flash and anime speed lines
 renderer.domElement.style.filter = 'saturate(1.14) contrast(1.06)';
+// 2D cartoon look (storyboard "look": "2d"): same scenes and characters, drawn flat. At frame time every lit material is
+// swapped for a cel-shaded copy (3 flat tones, no glossy highlights) and the frame gets black ink outlines.
+const FLAT = SB.look === '2d';
+let outline = null, toonFrame = null;
+if (FLAT) {
+  renderer.shadowMap.type = THREE.PCFShadowMap;   // crisp cartoon shadows instead of soft ones
+  renderer.domElement.style.filter = 'saturate(1.35) contrast(1.08)';
+  outline = new OutlineEffect(renderer, { defaultThickness: .0042, defaultColor: [0.07, 0.06, 0.1], defaultAlpha: 1, defaultKeepAlive: true });
+  const grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+  const TOON = new WeakMap(), NO_LINE = { visible: false };
+  const toon = m => {
+    if (!m || !m.isMeshStandardMaterial) { if (m && !m.userData.outlineParameters) m.userData.outlineParameters = NO_LINE; return m; }
+    let t = TOON.get(m);
+    if (!t) {
+      t = new THREE.MeshToonMaterial({ gradientMap: grad });
+      t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = m.customProgramCacheKey;   // keeps wind on leaves, grass, flags
+      if (m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) t.userData.outlineParameters = NO_LINE;
+      TOON.set(m, t);
+    }
+    // copy what the animation may have changed this frame (face expressions, glow, fades)
+    t.color.copy(m.color); t.map = m.map; t.emissive.copy(m.emissive); t.emissiveMap = m.emissiveMap; t.emissiveIntensity = m.emissiveIntensity;
+    t.transparent = m.transparent; t.opacity = m.opacity; t.alphaTest = m.alphaTest; t.side = m.side; t.vertexColors = m.vertexColors;
+    t.depthWrite = m.depthWrite; t.fog = m.fog; t.visible = m.visible; t.alphaMap = m.alphaMap;
+    return t;
+  };
+  // swap in the cel-shaded copies, draw with outlines, then put the originals back so the animation code never sees them
+  toonFrame = () => {
+    const back = [];
+    scene.traverseVisible(o => {
+      if (!o.isMesh) return;
+      if (o.isInstancedMesh) { const keep = o.material; o.material = Array.isArray(keep) ? keep : toon(keep); if (o.material.userData) o.material.userData.outlineParameters = NO_LINE; back.push([o, keep]); return; }
+      const keep = o.material; o.material = Array.isArray(keep) ? keep.map(toon) : toon(keep); back.push([o, keep]);
+    });
+    outline.render(scene, camera);
+    for (const [o, m] of back) o.material = m;
+  };
+}
 const overlay = (css) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;top:0;width:1080px;height:1920px;pointer-events:none;' + css; document.body.appendChild(d); return d; };
 overlay('background:radial-gradient(ellipse 78% 64% at 50% 45%, rgba(0,0,0,0) 56%, rgba(12,8,24,.42) 100%)');
 const speedLines = document.createElement('canvas'); speedLines.width = 1080; speedLines.height = 1920;
@@ -2054,7 +2093,7 @@ window.renderAt = T => {
   FX.update(T);
   for (const L of [rim, glow, fill, aura]) L.visible = L.intensity > .001;   // a light at zero still costs every pixel its maths: leave it out
   cards(T);
-  renderer.render(scene, camera);
+  if (FLAT) toonFrame(); else renderer.render(scene, camera);
   return i;
 };
 // handle for inspecting a frame from the test tools (draw calls, triangles, which mesh covers what)

@@ -13,6 +13,20 @@ Sistema en la nube para crear, editar y publicar YouTube Shorts con IA, controla
 - Control de gasto diario y registro de errores.
 - 19 pruebas automáticas (`pytest`).
 
+## Historias con IA (3D)
+- Con el secreto `ANTHROPIC_API_KEY` en GitHub, Claude escribe una historia nueva de 3 partes para cada serie,
+  cada una con un tema distinto (cazadores, fútbol, piratas, la Luna, dinosaurios, cocina…, 40 temas que rotan).
+  Una llamada por historia (unos $0.15, dentro del límite de gasto diario). Las partes 2 y 3 reutilizan la misma historia.
+- Sin clave, o si la llamada falla, usa la biblioteca gratis de historias. Ajuste `story_writer`: `auto` | `templates`.
+
+## Estilo 2D y temas virales
+
+- `animation_look` = `"2d"` (por defecto): los mismos personajes y escenarios dibujados como caricatura plana
+  (3 tonos de color, sin brillos, contorno negro). `"3d"` vuelve al estilo anterior.
+- `trending_stories` = `true` (por defecto, solo con historias de Claude): cada historia nueva se basa en algo que está
+  en tendencia hoy (Google Trends México, gratis, y lo más visto en YouTube si existe `YOUTUBE_API_KEY`). Claude elige
+  solo temas aptos para niños; si ninguno sirve, usa un tema de la rotación.
+
 ## GitHub Actions
 - **CI**: corre las pruebas en cada cambio.
 - **Studio**: motor en la nube. Cada 30 min (`tick`), estadísticas diarias, y ejecución manual:
